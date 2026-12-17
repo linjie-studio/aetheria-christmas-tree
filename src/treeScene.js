@@ -181,17 +181,18 @@ export class CelestialChristmasTree {
       0.1,
       260
     );
-    this.camera.position.copy(CAMERA_PRESETS.orbit.position);
+    const initCam = this._getResponsivePreset('orbit');
+    this.camera.position.copy(initCam.position);
 
     this.controls = new OrbitControls(this.camera, this.renderer.domElement);
     this.controls.enableDamping = true;
     this.controls.dampingFactor = 0.055;
-    this.controls.target.copy(CAMERA_PRESETS.orbit.target);
+    this.controls.target.copy(initCam.target);
     this.controls.minDistance = 6.0;
-    this.controls.maxDistance = 42.0;
+    this.controls.maxDistance = 48.0;
     this.controls.maxPolarAngle = Math.PI * 0.495;
     this.controls.autoRotate = true;
-    this.controls.autoRotateSpeed = CAMERA_PRESETS.orbit.autoRotateSpeed;
+    this.controls.autoRotateSpeed = initCam.autoRotateSpeed;
 
     // Subtle procedural studio environment for metallic ornament reflections
     const pmrem = new THREE.PMREMGenerator(this.renderer);
@@ -799,14 +800,37 @@ export class CelestialChristmasTree {
     this.shockwave = 0.001;
   }
 
+  _getResponsivePreset(presetKey) {
+    const preset = CAMERA_PRESETS[presetKey] || CAMERA_PRESETS.orbit;
+    const aspect = window.innerWidth / Math.max(1, window.innerHeight);
+    const pos = preset.position.clone();
+    const target = preset.target.clone();
+
+    // On portrait / mobile screens, pull camera back smoothly and lower look-target slightly
+    // so the entire Christmas tree sits comfortably ABOVE the bottom control dock.
+    if (aspect < 0.95) {
+      const portraitFactor = THREE.MathUtils.clamp(0.95 / Math.max(0.42, aspect), 1.0, 1.55);
+      const offset = pos.clone().sub(target).multiplyScalar(portraitFactor);
+      target.y -= 1.55 * (portraitFactor - 0.85);
+      pos.copy(target).add(offset);
+    }
+
+    return {
+      position: pos,
+      target,
+      autoRotateSpeed: preset.autoRotateSpeed
+    };
+  }
+
   setCameraPreset(presetKey) {
-    const preset = CAMERA_PRESETS[presetKey];
-    if (!preset) return;
+    if (!CAMERA_PRESETS[presetKey]) return;
+    this.currentPresetKey = presetKey;
+    const preset = this._getResponsivePreset(presetKey);
     this.camTransition = {
       startPos: this.camera.position.clone(),
-      endPos: preset.position.clone(),
+      endPos: preset.position,
       startTarget: this.controls.target.clone(),
-      endTarget: preset.target.clone(),
+      endTarget: preset.target,
       progress: 0,
       duration: 1.35
     };
