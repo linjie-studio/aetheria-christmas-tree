@@ -93,7 +93,9 @@ const wishForm = document.getElementById('wish-form');
 const wishInput = document.getElementById('wish-input');
 const wishBanner = document.getElementById('wish-banner');
 const wishBannerText = document.getElementById('wish-banner-text');
+const wishSkyStream = document.getElementById('wish-sky-stream');
 let bannerTimer = null;
+let skyLaneIndex = 0;
 
 function openWishModal() {
   wishModal.classList.remove('hidden');
@@ -103,13 +105,47 @@ function closeWishModal() {
   wishModal.classList.add('hidden');
 }
 
+function addScrollingWish(text) {
+  if (!wishSkyStream) return;
+  const item = document.createElement('div');
+  item.className = 'wish-sky-item';
+
+  const lane = skyLaneIndex % 3;
+  skyLaneIndex++;
+  const topPx = 6 + lane * 40;
+  const durationSec = (13.5 + Math.random() * 4.5).toFixed(1);
+
+  item.style.top = `${topPx}px`;
+  item.style.setProperty('--dur', `${durationSec}s`);
+
+  const starLeft = document.createElement('span');
+  starLeft.className = 'wish-star';
+  starLeft.textContent = '✦';
+
+  const label = document.createElement('span');
+  label.textContent = text;
+
+  const starRight = document.createElement('span');
+  starRight.className = 'wish-star';
+  starRight.textContent = '✦';
+
+  item.append(starLeft, label, starRight);
+  wishSkyStream.appendChild(item);
+
+  // Keep at most 12 active scrolling wishes so the night sky stays serene
+  while (wishSkyStream.children.length > 12) {
+    wishSkyStream.removeChild(wishSkyStream.firstChild);
+  }
+}
+
 function showWishBanner(text) {
   wishBannerText.textContent = text;
   wishBanner.classList.add('visible');
+  addScrollingWish(text);
   if (bannerTimer) clearTimeout(bannerTimer);
   bannerTimer = setTimeout(() => {
     wishBanner.classList.remove('visible');
-  }, 6000);
+  }, 3600);
 }
 
 btnWishOpen.addEventListener('click', openWishModal);
