@@ -13,7 +13,7 @@ export const THEMES = {
     auroraB: new THREE.Color('#ffd166'),
     skyTop: new THREE.Color('#020612'),
     skyHorizon: new THREE.Color('#091926'),
-    bloomStrength: 0.56,
+    bloomStrength: 0.38,
     ornamentColors: ['#ffd97d', '#e63956', '#fff5d6', '#16b376', '#ffaa4c']
   },
   aurora: {
@@ -28,7 +28,7 @@ export const THEMES = {
     auroraB: new THREE.Color('#7c3aed'),
     skyTop: new THREE.Color('#020510'),
     skyHorizon: new THREE.Color('#0b1636'),
-    bloomStrength: 0.62,
+    bloomStrength: 0.44,
     ornamentColors: ['#9bf6ff', '#a855f7', '#ffffff', '#00f5d4', '#60a5fa']
   },
   rosegold: {
@@ -43,7 +43,7 @@ export const THEMES = {
     auroraB: new THREE.Color('#fbcfe8'),
     skyTop: new THREE.Color('#0b0410'),
     skyHorizon: new THREE.Color('#261024'),
-    bloomStrength: 0.60,
+    bloomStrength: 0.42,
     ornamentColors: ['#ff8fb1', '#ffe2c6', '#fff5f8', '#f472b6', '#fcd34d']
   },
   cyber: {
@@ -58,7 +58,7 @@ export const THEMES = {
     auroraB: new THREE.Color('#ff2a85'),
     skyTop: new THREE.Color('#04020d'),
     skyHorizon: new THREE.Color('#180833'),
-    bloomStrength: 0.66,
+    bloomStrength: 0.46,
     ornamentColors: ['#00f0ff', '#ff2a85', '#ffe600', '#a855f7', '#ffffff']
   }
 };

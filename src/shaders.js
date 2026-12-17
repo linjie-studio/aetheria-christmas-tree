@@ -79,49 +79,49 @@ export const TREE_VERTEX_SHADER = /* glsl */ `
 
     // Color assignment by particle role
     vec3 col;
-    float twinkle = 0.72 + 0.28 * sin(uTime * (2.2 + fract(phase * 3.1) * 3.8) + phase * 31.4);
+    float twinkle = 0.78 + 0.22 * sin(uTime * (2.0 + fract(phase * 3.1) * 3.2) + phase * 31.4);
 
     if (pType < 0.5) {
-      // Foliage needles: deep interior to bright frosty tips + subtle height gradient
-      float tipMix = clamp(fract(phase * 7.3) * 0.75 + hNorm * 0.35, 0.0, 1.0);
+      // Foliage needles (NormalBlending): rich velvet pine with gentle outer rim light
+      float tipMix = clamp(fract(phase * 7.3) * 0.68 + hNorm * 0.32, 0.0, 1.0);
       col = mix(uFoliageDeep, uFoliageBright, tipMix);
-      // Warm rim shimmer on some outer tips
-      float frostTip = smoothstep(0.84, 1.0, fract(phase * 13.7));
-      col = mix(col, uGoldPrimary, frostTip * 0.45);
-      col *= (0.82 + 0.35 * twinkle + uAudioEnergy * 0.22);
+      // Subtle frost/gold rim kiss on outer tips only
+      float frostTip = smoothstep(0.88, 1.0, fract(phase * 13.7));
+      col = mix(col, uGoldPrimary * 0.85, frostTip * 0.35);
+      col *= (0.72 + 0.24 * twinkle + uAudioEnergy * 0.12);
     } else if (pType < 1.5) {
-      // Fairy lights
+      // Fairy lights (AdditiveBlending): crisp warm pinpoint sparkles
       col = mix(uGoldWarm, uGoldPrimary, fract(phase * 5.7));
-      float spark = pow(0.5 + 0.5 * sin(uTime * (3.5 + fract(phase * 9.1) * 4.5) + phase * 40.0), 2.0);
-      twinkle = 0.55 + 0.95 * spark;
-      col *= (1.25 + twinkle * 0.9 + uAudioEnergy * 0.75);
+      float spark = pow(0.5 + 0.5 * sin(uTime * (3.0 + fract(phase * 9.1) * 4.0) + phase * 40.0), 2.2);
+      twinkle = 0.45 + 0.75 * spark;
+      col *= (0.72 + twinkle * 0.52 + uAudioEnergy * 0.38);
     } else if (pType < 2.5) {
-      // Gem sparkles
-      col = mix(uAccentGem, vec3(1.0), 0.25 + 0.35 * twinkle);
-      col *= (1.35 + uAudioEnergy * 0.85);
+      // Gem sparkles (AdditiveBlending)
+      col = mix(uAccentGem, vec3(1.0), 0.18 + 0.22 * twinkle);
+      col *= (0.85 + uAudioEnergy * 0.42);
     } else {
-      // Warm luminous trunk/core glow
+      // Subtle warm interior core glow
       col = mix(uGoldWarm, uGoldPrimary, hNorm);
-      col *= (1.1 + 0.4 * sin(uTime * 2.0 + hNorm * 8.0) + uAudioEnergy * 0.5);
+      col *= (0.48 + 0.18 * sin(uTime * 2.0 + hNorm * 8.0) + uAudioEnergy * 0.22);
     }
 
     // Add shockwave & cursor stardust highlight
-    col = mix(col, uGoldPrimary * 2.2, clamp(shock * 0.85 + pointerGlow * 0.75, 0.0, 1.0));
+    col = mix(col, uGoldPrimary * 1.45, clamp(shock * 0.7 + pointerGlow * 0.55, 0.0, 1.0));
 
     // Galaxy mode shifts foliage slightly toward starlight
-    col = mix(col, mix(uFoliageBright, uGoldPrimary, fract(phase * 4.3)) * 1.25, localMorph * 0.42);
+    col = mix(col, mix(uFoliageBright, uGoldPrimary, fract(phase * 4.3)) * 0.95, localMorph * 0.45);
 
     vec4 mvPosition = modelViewMatrix * vec4(pos, 1.0);
     gl_Position = projectionMatrix * mvPosition;
 
-    float sizeBoost = 1.0 + shock * 0.65 + pointerGlow * 0.45 + (pType > 0.5 ? uAudioEnergy * 0.35 : uAudioEnergy * 0.08);
-    float perspectiveSize = baseSize * sizeBoost * uPixelRatio * (42.0 / max(1.0, -mvPosition.z));
-    gl_PointSize = clamp(perspectiveSize, 1.2, 22.0);
+    float sizeBoost = 1.0 + shock * 0.45 + pointerGlow * 0.35 + (pType > 0.5 ? uAudioEnergy * 0.25 : uAudioEnergy * 0.05);
+    float perspectiveSize = baseSize * sizeBoost * uPixelRatio * (34.0 / max(1.0, -mvPosition.z));
+    gl_PointSize = clamp(perspectiveSize, 1.4, 15.0);
 
     vColor = col;
     vType = pType;
     vTwinkle = twinkle;
-    vAlpha = pType < 0.5 ? 0.16 : (pType < 1.5 ? 0.72 : (pType < 2.5 ? 0.82 : 0.18));
+    vAlpha = pType < 0.5 ? 0.88 : (pType < 1.5 ? 0.62 : (pType < 2.5 ? 0.72 : 0.16));
   }
 `;
 
@@ -140,25 +140,27 @@ export const TREE_FRAGMENT_SHADER = /* glsl */ `
     vec3 finalCol = vColor;
 
     if (vType > 0.5 && vType < 2.5) {
-      // 6-pointed sparkling diffraction star for fairy lights & gems
-      float core = exp(-d * 11.0);
-      float halo = smoothstep(0.5, 0.0, d) * 0.32;
+      // Delicate 6-pointed diffraction star for fairy lights & gems
+      float core = exp(-d * 12.0);
+      float halo = smoothstep(0.5, 0.0, d) * 0.24;
 
-      // Star rays along 3 axes (0°, 60°, 120°)
-      float r1 = exp(-abs(uv.y) * 32.0) * smoothstep(0.5, 0.0, abs(uv.x));
+      float r1 = exp(-abs(uv.y) * 34.0) * smoothstep(0.5, 0.0, abs(uv.x));
       vec2 rot60 = vec2(uv.x * 0.5 - uv.y * 0.866, uv.x * 0.866 + uv.y * 0.5);
-      float r2 = exp(-abs(rot60.y) * 36.0) * smoothstep(0.45, 0.0, abs(rot60.x));
+      float r2 = exp(-abs(rot60.y) * 38.0) * smoothstep(0.45, 0.0, abs(rot60.x));
       vec2 rot120 = vec2(uv.x * 0.5 + uv.y * 0.866, -uv.x * 0.866 + uv.y * 0.5);
-      float r3 = exp(-abs(rot120.y) * 36.0) * smoothstep(0.45, 0.0, abs(rot120.x));
+      float r3 = exp(-abs(rot120.y) * 38.0) * smoothstep(0.45, 0.0, abs(rot120.x));
 
-      float rays = (r1 + (r2 + r3) * 0.55) * 0.55 * clamp(vTwinkle, 0.4, 1.3);
-      alpha = clamp(core * 1.15 + halo + rays, 0.0, 1.0) * vAlpha;
-      finalCol = mix(finalCol, vec3(1.0), core * 0.5);
+      float rays = (r1 + (r2 + r3) * 0.45) * 0.45 * clamp(vTwinkle, 0.35, 1.15);
+      alpha = clamp(core * 0.95 + halo + rays, 0.0, 1.0) * vAlpha;
+      finalCol = mix(finalCol, vec3(1.0), core * 0.35);
+    } else if (vType < 0.5) {
+      // Soft opaque-center pine needle tuft (NormalBlending)
+      float disc = smoothstep(0.5, 0.14, d);
+      alpha = disc * vAlpha;
     } else {
-      // Crisp luminous pine needle bokeh disc
-      float soft = smoothstep(0.5, 0.08, d);
-      float hot = exp(-d * 7.5);
-      alpha = (soft * 0.55 + hot * 0.45) * vAlpha;
+      // Soft interior warm core mist
+      float soft = smoothstep(0.5, 0.0, d);
+      alpha = soft * vAlpha;
     }
 
     gl_FragColor = vec4(finalCol, alpha);
@@ -210,17 +212,17 @@ export const RIBBON_VERTEX_SHADER = /* glsl */ `
     float shock = smoothstep(0.14, 0.0, abs(prog - uShockwave)) * step(0.001, uShockwave) * step(uShockwave, 1.25);
 
     vec3 col = mix(uGoldWarm, uGoldPrimary, 0.35 + 0.65 * flow);
-    col = mix(col, vec3(1.0, 0.98, 0.92), flow * 0.42 + shock * 0.45);
-    col *= (0.78 + flow * 0.55 + uAudioEnergy * 0.4 + shock * 0.6);
+    col = mix(col, vec3(1.0, 0.98, 0.92), flow * 0.28 + shock * 0.35);
+    col *= (0.58 + flow * 0.38 + uAudioEnergy * 0.25 + shock * 0.45);
 
     vec4 mvPosition = modelViewMatrix * vec4(pos, 1.0);
     gl_Position = projectionMatrix * mvPosition;
 
-    float pSize = (1.3 + flow * 1.4 + fract(seed * 9.7) * 1.1 + shock * 1.4);
-    gl_PointSize = clamp(pSize * uPixelRatio * (38.0 / max(1.0, -mvPosition.z)), 1.2, 16.0);
+    float pSize = (1.1 + flow * 1.1 + fract(seed * 9.7) * 0.9 + shock * 1.1);
+    gl_PointSize = clamp(pSize * uPixelRatio * (30.0 / max(1.0, -mvPosition.z)), 1.0, 11.0);
 
     vColor = col;
-    vAlpha = 0.22 + 0.28 * flow;
+    vAlpha = 0.14 + 0.18 * flow;
   }
 `;
 
@@ -391,8 +393,8 @@ export const SNOW_VERTEX_SHADER = /* glsl */ `
       pos.y = mod(pos.y - uTime * speed, hSpan) - 1.5;
       pos.x += sin(uTime * 0.65 + phase * 6.28 + pos.y * 0.25) * 0.9;
       pos.z += cos(uTime * 0.52 + phase * 6.28 + pos.y * 0.2) * 0.9;
-      vColor = vec3(0.92, 0.97, 1.0);
-      vAlpha = smoothstep(-1.5, 2.0, pos.y) * smoothstep(28.5, 22.0, pos.y) * 0.72;
+      vColor = vec3(0.88, 0.94, 1.0);
+      vAlpha = smoothstep(-1.5, 2.0, pos.y) * smoothstep(28.5, 22.0, pos.y) * 0.42;
     } else {
       // Rising warm golden fairy embers
       float hSpan = 20.0;
@@ -400,13 +402,13 @@ export const SNOW_VERTEX_SHADER = /* glsl */ `
       float angle = uTime * 0.45 + phase * 6.28;
       pos.x += sin(angle) * 0.65;
       pos.z += cos(angle) * 0.65;
-      vColor = mix(uGoldPrimary, vec3(1.0, 0.96, 0.85), 0.4);
-      vAlpha = smoothstep(0.0, 3.0, pos.y) * smoothstep(20.0, 14.0, pos.y) * 0.85;
+      vColor = mix(uGoldPrimary, vec3(1.0, 0.96, 0.85), 0.35);
+      vAlpha = smoothstep(0.0, 3.0, pos.y) * smoothstep(20.0, 14.0, pos.y) * 0.52;
     }
 
     vec4 mvPosition = modelViewMatrix * vec4(pos, 1.0);
     gl_Position = projectionMatrix * mvPosition;
-    gl_PointSize = clamp(size * uPixelRatio * (42.0 / max(1.0, -mvPosition.z)), 1.2, 9.5);
+    gl_PointSize = clamp(size * uPixelRatio * (32.0 / max(1.0, -mvPosition.z)), 1.0, 6.5);
   }
 `;
 
