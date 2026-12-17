@@ -1,5 +1,5 @@
-import { CelestialAudioEngine } from './audio.js?v=3';
-import { CelestialChristmasTree } from './treeScene.js?v=3';
+import { CelestialAudioEngine } from './audio.js?v=5';
+import { CelestialChristmasTree } from './treeScene.js?v=5';
 
 const container = document.getElementById('canvas-container');
 const loader = document.getElementById('loader');
@@ -94,8 +94,31 @@ const wishInput = document.getElementById('wish-input');
 const wishBanner = document.getElementById('wish-banner');
 const wishBannerText = document.getElementById('wish-banner-text');
 const wishSkyStream = document.getElementById('wish-sky-stream');
+const btnCopyWishLink = document.getElementById('btn-copy-wish-link');
+const btnClearWishes = document.getElementById('btn-clear-wishes');
+const WISH_STORAGE_KEY = 'aetheria_wishes_v1';
 let bannerTimer = null;
 let skyLaneIndex = 0;
+
+function loadSavedWishes() {
+  try {
+    const raw = localStorage.getItem(WISH_STORAGE_KEY);
+    const parsed = raw ? JSON.parse(raw) : [];
+    return Array.isArray(parsed) ? parsed.slice(-12) : [];
+  } catch {
+    return [];
+  }
+}
+
+function saveWishes(list) {
+  try {
+    localStorage.setItem(WISH_STORAGE_KEY, JSON.stringify(list.slice(-12)));
+  } catch {
+    // ignore storage quota errors
+  }
+}
+
+let savedWishes = loadSavedWishes();
 
 function openWishModal() {
   wishModal.classList.remove('hidden');
@@ -105,7 +128,7 @@ function closeWishModal() {
   wishModal.classList.add('hidden');
 }
 
-function addScrollingWish(text) {
+function addScrollingWish(text, staggerDelay = 0) {
   if (!wishSkyStream) return;
   const item = document.createElement('div');
   item.className = 'wish-sky-item';
@@ -117,6 +140,9 @@ function addScrollingWish(text) {
 
   item.style.top = `${topPx}px`;
   item.style.setProperty('--dur', `${durationSec}s`);
+  if (staggerDelay > 0) {
+    item.style.animationDelay = `${staggerDelay.toFixed(1)}s`;
+  }
 
   const starLeft = document.createElement('span');
   starLeft.className = 'wish-star';
@@ -138,14 +164,70 @@ function addScrollingWish(text) {
   }
 }
 
-function showWishBanner(text) {
+function showWishBanner(text, persist = true) {
   wishBannerText.textContent = text;
   wishBanner.classList.add('visible');
   addScrollingWish(text);
+  if (persist) {
+    savedWishes.push(text);
+    if (savedWishes.length > 12) savedWishes = savedWishes.slice(-12);
+    saveWishes(savedWishes);
+  }
   if (bannerTimer) clearTimeout(bannerTimer);
   bannerTimer = setTimeout(() => {
     wishBanner.classList.remove('visible');
   }, 3600);
+}
+
+// Restore saved wishes + any wishes passed via ?wish= URL parameter
+(function restoreInitialWishes() {
+  const params = new URLSearchParams(window.location.search);
+  const urlWishes = params.getAll('wish').map((w) => w.trim()).filter(Boolean);
+  const combined = [...savedWishes];
+  urlWishes.forEach((w) => {
+    if (!combined.includes(w)) combined.push(w);
+  });
+  combined.slice(-12).forEach((text, idx) => {
+    addScrollingWish(text, idx * 2.2);
+  });
+})();
+
+if (btnCopyWishLink) {
+  btnCopyWishLink.addEventListener('click', async () => {
+    const draft = wishInput.value.trim();
+    const wishesToShare = draft
+      ? [...savedWishes.slice(-4), draft]
+      : savedWishes.slice(-5);
+    const url = new URL(window.location.origin + window.location.pathname);
+    url.searchParams.set('v', '5');
+    (wishesToShare.length ? wishesToShare : ['Merry Christmas · 星河长明 ✦']).forEach((w) => {
+      url.searchParams.append('wish', w);
+    });
+    const shareStr = url.toString();
+    try {
+      await navigator.clipboard.writeText(shareStr);
+      const orig = btnCopyWishLink.textContent;
+      btnCopyWishLink.textContent = '✓ 已复制！发给朋友即可看到星愿';
+      setTimeout(() => {
+        btnCopyWishLink.textContent = orig;
+      }, 2600);
+    } catch {
+      window.prompt('复制下方链接发送给朋友，打开即可看到你的星愿：', shareStr);
+    }
+  });
+}
+
+if (btnClearWishes) {
+  btnClearWishes.addEventListener('click', () => {
+    savedWishes = [];
+    saveWishes([]);
+    if (wishSkyStream) wishSkyStream.innerHTML = '';
+    const orig = btnClearWishes.textContent;
+    btnClearWishes.textContent = '✓ 已清空';
+    setTimeout(() => {
+      btnClearWishes.textContent = orig;
+    }, 1800);
+  });
 }
 
 btnWishOpen.addEventListener('click', openWishModal);
