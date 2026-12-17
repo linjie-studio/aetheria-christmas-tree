@@ -1,5 +1,5 @@
-import { CelestialAudioEngine } from './audio.js';
-import { CelestialChristmasTree } from './treeScene.js';
+import { CelestialAudioEngine } from './audio.js?v=3';
+import { CelestialChristmasTree } from './treeScene.js?v=3';
 
 const container = document.getElementById('canvas-container');
 const loader = document.getElementById('loader');

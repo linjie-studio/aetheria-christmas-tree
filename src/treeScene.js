@@ -806,12 +806,12 @@ export class CelestialChristmasTree {
     const pos = preset.position.clone();
     const target = preset.target.clone();
 
-    // On portrait / mobile screens, pull camera back smoothly and lower look-target slightly
-    // so the entire Christmas tree sits comfortably ABOVE the bottom control dock.
+    // On portrait / mobile screens, pull camera back smoothly and lower look-target
+    // so the entire Christmas tree + gift boxes sit cleanly ABOVE the bottom control dock.
     if (aspect < 0.95) {
-      const portraitFactor = THREE.MathUtils.clamp(0.95 / Math.max(0.42, aspect), 1.0, 1.55);
+      const portraitFactor = THREE.MathUtils.clamp(0.95 / Math.max(0.42, aspect), 1.0, 1.62);
       const offset = pos.clone().sub(target).multiplyScalar(portraitFactor);
-      target.y -= 1.55 * (portraitFactor - 0.85);
+      target.y -= 2.25 * (portraitFactor - 0.82);
       pos.copy(target).add(offset);
     }
 
