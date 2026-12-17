@@ -94,11 +94,58 @@ const wishInput = document.getElementById('wish-input');
 const wishBanner = document.getElementById('wish-banner');
 const wishBannerText = document.getElementById('wish-banner-text');
 const wishSkyStream = document.getElementById('wish-sky-stream');
+const wishPresetsContainer = document.querySelector('.wish-presets');
 const btnCopyWishLink = document.getElementById('btn-copy-wish-link');
 const btnClearWishes = document.getElementById('btn-clear-wishes');
 const WISH_STORAGE_KEY = 'aetheria_wishes_v1';
 let bannerTimer = null;
 let skyLaneIndex = 0;
+
+const WISH_POOL = [
+  '愿岁岁常欢愉，万事皆胜意',
+  '星河长明，所愿皆成',
+  'Merry Christmas, Stay Golden ✦',
+  '雪落成诗，所遇皆温柔',
+  '愿你被世界温柔以待',
+  '平安喜乐，得偿所愿',
+  '愿今夜星辰照亮你所有期盼',
+  '冬天很冷，但有人想你很暖',
+  'May your days be merry & bright',
+  '愿奔赴的每一程都繁花似锦',
+  '把烦恼交给飞雪，把好运留给自己',
+  '愿明年今日，仍有星光与你同行',
+  '愿所爱之人，岁岁常安',
+  '保持热爱，奔赴下一场山海',
+  '圣诞夜的星光，全都偏心照向你',
+  '愿日子清透，世事皆温柔',
+  '健康顺遂，发财开心 ✨',
+  '愿你的小世界，永远闪闪发光',
+  '冬日限定浪漫，签收这份好运',
+  '所求皆如愿，所行化坦途',
+  '愿温柔与惊喜，总在不经意间降临',
+  'Wish you magic, warmth & joy ✦',
+  '好梦常在，顺遂无虞',
+  '新岁自由且光芒万丈'
+];
+
+function refreshRandomWishPresets() {
+  if (!wishPresetsContainer) return;
+  const shuffled = [...WISH_POOL].sort(() => Math.random() - 0.5);
+  const picks = shuffled.slice(0, 3);
+  wishPresetsContainer.innerHTML = '';
+  picks.forEach((text) => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'wish-tag';
+    btn.textContent = text;
+    btn.addEventListener('click', () => {
+      wishInput.value = text;
+      wishInput.focus();
+    });
+    wishPresetsContainer.appendChild(btn);
+  });
+  wishInput.placeholder = `例如：${shuffled[3]} ✨`;
+}
 
 function loadSavedWishes() {
   try {
@@ -121,6 +168,7 @@ function saveWishes(list) {
 let savedWishes = loadSavedWishes();
 
 function openWishModal() {
+  refreshRandomWishPresets();
   wishModal.classList.remove('hidden');
   setTimeout(() => wishInput.focus(), 60);
 }
@@ -135,8 +183,8 @@ function addScrollingWish(text, staggerDelay = 0) {
 
   const lane = skyLaneIndex % 3;
   skyLaneIndex++;
-  const topPx = 6 + lane * 40;
-  const durationSec = (13.5 + Math.random() * 4.5).toFixed(1);
+  const topPx = 4 + lane * 28;
+  const durationSec = (15.5 + Math.random() * 6.5).toFixed(1);
 
   item.style.top = `${topPx}px`;
   item.style.setProperty('--dur', `${durationSec}s`);
@@ -202,7 +250,7 @@ if (btnCopyWishLink) {
       ? [...savedWishes.slice(-4), draft]
       : savedWishes.slice(-5);
     const url = new URL(window.location.origin + window.location.pathname);
-    url.searchParams.set('v', '6');
+    url.searchParams.set('v', '7');
     (wishesToShare.length ? wishesToShare : ['Merry Christmas · 星河长明 ✦']).forEach((w) => {
       url.searchParams.append('wish', w);
     });
@@ -239,12 +287,7 @@ wishModal.addEventListener('click', (e) => {
   if (e.target === wishModal) closeWishModal();
 });
 
-document.querySelectorAll('.wish-tag').forEach((tag) => {
-  tag.addEventListener('click', () => {
-    wishInput.value = tag.textContent.trim();
-    wishInput.focus();
-  });
-});
+refreshRandomWishPresets();
 
 wishForm.addEventListener('submit', (e) => {
   e.preventDefault();
