@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>AETHERIA · 穹顶星辉 3D 圣诞树</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;600;700&family=Noto+Serif+SC:wght@300;500;700&family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="./styles.css" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div id="canvas-container"></div>
+
+  <!-- Loading Overlay -->
+  <div id="loader" class="loader">
+    <div class="loader-ring"></div>
+    <div class="loader-title">AETHERIA</div>
+    <div class="loader-sub">正在编织 70,000 颗星辉粒子...</div>
+  </div>
+
+  <!-- Floating Wish Banner -->
+  <div id="wish-banner" class="wish-banner" aria-live="polite">
+    <div class="wish-banner-spark">✦</div>
+    <div id="wish-banner-text" class="wish-banner-text"></div>
+  </div>
+
+  <!-- Top Header -->
+  <header id="hud-header" class="hud-header">
+    <div class="brand">
+      <div class="brand-badge">✦ WINTER SOLSTICE EDITION</div>
+      <h1 class="brand-title">AETHERIA</h1>
+      <p class="brand-sub">穹顶星辉 · 沉浸式 3D 粒子圣诞树</p>
+    </div>
+
+    <div class="top-actions">
+      <button id="btn-music" class="icon-pill" title="八音盒音乐联动 (M)">
+        <span class="pill-dot"></span>
+        <span class="pill-icon">♫</span>
+        <span class="pill-label">星夜八音盒</span>
+      </button>
+      <button id="btn-snapshot" class="icon-pill" title="保存高清截图 (S)">
+        <span class="pill-icon">◎</span>
+        <span class="pill-label">定格画面</span>
+      </button>
+      <button id="btn-cinema" class="icon-pill" title="纯净摄影模式 (H)">
+        <span class="pill-icon">◫</span>
+        <span class="pill-label">纯净模式</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- Floating Exit Cinema Mode Button -->
+  <button id="btn-exit-cinema" class="exit-cinema hidden" title="退出纯净模式 (H)">
+    ✦ 恢复控制面板
+  </button>
+
+  <!-- Right Side Camera Presets -->
+  <aside id="hud-cameras" class="hud-cameras">
+    <div class="side-label">视角预设</div>
+    <button class="cam-btn active" data-cam="orbit">
+      <span class="cam-num">01</span>
+      <span class="cam-name">全景环绕</span>
+    </button>
+    <button class="cam-btn" data-cam="hero">
+      <span class="cam-num">02</span>
+      <span class="cam-name">仰望星穹</span>
+    </button>
+    <button class="cam-btn" data-cam="macro">
+      <span class="cam-num">03</span>
+      <span class="cam-name">微距光斑</span>
+    </button>
+    <button class="cam-btn" data-cam="aerial">
+      <span class="cam-num">04</span>
+      <span class="cam-name">俯瞰星河</span>
+    </button>
+  </aside>
+
+  <!-- Bottom Control Dock -->
+  <footer id="hud-dock" class="hud-dock">
+    <!-- Theme Switcher -->
+    <div class="dock-group themes-group">
+      <button class="theme-chip active" data-theme="emerald" title="鎏金翡翠 (1)">
+        <span class="swatch" style="--c1:#146b47; --c2:#ffd97d;"></span>
+        <span>鎏金翡翠</span>
+      </button>
+      <button class="theme-chip" data-theme="aurora" title="极光星钻 (2)">
+        <span class="swatch" style="--c1:#00f5d4; --c2:#8b5cf6;"></span>
+        <span>极光星钻</span>
+      </button>
+      <button class="theme-chip" data-theme="rosegold" title="玫瑰粉金 (3)">
+        <span class="swatch" style="--c1:#ff7aa2; --c2:#ffd8be;"></span>
+        <span>玫瑰粉金</span>
+      </button>
+      <button class="theme-chip" data-theme="cyber" title="赛博星云 (4)">
+        <span class="swatch" style="--c1:#00f0ff; --c2:#ff2a85;"></span>
+        <span>赛博星云</span>
+      </button>
+    </div>
+
+    <div class="dock-divider"></div>
+
+    <!-- Primary Magic Actions -->
+    <div class="dock-group actions-group">
+      <button id="btn-morph" class="magic-btn primary" title="切换圣诞树 / 星河散落 (Space)">
+        <span class="btn-glow"></span>
+        <span class="magic-icon">✧</span>
+        <span id="morph-label">散落星河</span>
+      </button>
+      <button id="btn-pulse" class="magic-btn" title="释放星辉脉冲">
+        <span class="magic-icon">✦</span>
+        <span>星辉脉冲</span>
+      </button>
+      <button id="btn-wish-open" class="magic-btn" title="放飞心愿流星">
+        <span class="magic-icon">☄</span>
+        <span>许愿流星</span>
+      </button>
+    </div>
+  </footer>
+
+  <!-- Subtle Gesture Hint -->
+  <div id="hud-hint" class="hud-hint">
+    拖拽旋转 · 滚轮缩放 · 移动鼠标触发星尘引力 · 双击释放星辉烟花 · 空格切换星河形态
+  </div>
+
+  <!-- Wish Modal -->
+  <div id="wish-modal" class="wish-modal hidden" role="dialog" aria-modal="true" aria-labelledby="wish-modal-title">
+    <div class="wish-card">
+      <div class="wish-card-header">
+        <h2 id="wish-modal-title">✦ 放飞圣诞星愿</h2>
+        <button id="btn-wish-close" class="wish-close" aria-label="关闭">✕</button>
+      </div>
+      <p class="wish-card-desc">写下一句祝福或心愿，它将化作金色流星环绕树身升空，点亮树顶星辰。</p>
+      <form id="wish-form" class="wish-form">
+        <input
+          id="wish-input"
+          type="text"
+          maxlength="48"
+          placeholder="例如：愿岁岁常欢愉，万事皆胜意 ✨"
+          autocomplete="off"
+        />
+        <div class="wish-presets">
+          <button type="button" class="wish-tag">Merry Christmas ✦</button>
+          <button type="button" class="wish-tag">平安喜乐，万事顺遂</button>
+          <button type="button" class="wish-tag">星河长明，所愿皆成</button>
+        </div>
+        <button type="submit" class="wish-submit">点亮并放飞流星 ☄</button>
+      </form>
+    </div>
+  </div>
+
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>
