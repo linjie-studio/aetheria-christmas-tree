@@ -140,7 +140,7 @@ function addScrollingWish(text, staggerDelay = 0) {
 
   item.style.top = `${topPx}px`;
   item.style.setProperty('--dur', `${durationSec}s`);
-  if (staggerDelay > 0) {
+  if (staggerDelay !== 0) {
     item.style.animationDelay = `${staggerDelay.toFixed(1)}s`;
   }
 
@@ -164,15 +164,16 @@ function addScrollingWish(text, staggerDelay = 0) {
   }
 }
 
-function showWishBanner(text, persist = true) {
+function persistWishNow(text) {
+  savedWishes.push(text);
+  if (savedWishes.length > 12) savedWishes = savedWishes.slice(-12);
+  saveWishes(savedWishes);
+}
+
+function showWishBanner(text) {
   wishBannerText.textContent = text;
   wishBanner.classList.add('visible');
   addScrollingWish(text);
-  if (persist) {
-    savedWishes.push(text);
-    if (savedWishes.length > 12) savedWishes = savedWishes.slice(-12);
-    saveWishes(savedWishes);
-  }
   if (bannerTimer) clearTimeout(bannerTimer);
   bannerTimer = setTimeout(() => {
     wishBanner.classList.remove('visible');
@@ -180,6 +181,7 @@ function showWishBanner(text, persist = true) {
 }
 
 // Restore saved wishes + any wishes passed via ?wish= URL parameter
+// Use negative delay on first item so it is IMMEDIATELY visible gliding in the sky upon reopen!
 (function restoreInitialWishes() {
   const params = new URLSearchParams(window.location.search);
   const urlWishes = params.getAll('wish').map((w) => w.trim()).filter(Boolean);
@@ -188,7 +190,8 @@ function showWishBanner(text, persist = true) {
     if (!combined.includes(w)) combined.push(w);
   });
   combined.slice(-12).forEach((text, idx) => {
-    addScrollingWish(text, idx * 2.2);
+    const delay = idx === 0 ? -2.8 : idx * 2.4 - 1.5;
+    addScrollingWish(text, delay);
   });
 })();
 
@@ -199,7 +202,7 @@ if (btnCopyWishLink) {
       ? [...savedWishes.slice(-4), draft]
       : savedWishes.slice(-5);
     const url = new URL(window.location.origin + window.location.pathname);
-    url.searchParams.set('v', '5');
+    url.searchParams.set('v', '6');
     (wishesToShare.length ? wishesToShare : ['Merry Christmas · 星河长明 ✦']).forEach((w) => {
       url.searchParams.append('wish', w);
     });
@@ -248,6 +251,8 @@ wishForm.addEventListener('submit', (e) => {
   const text = wishInput.value.trim() || 'Merry Christmas · 星河长明 ✦';
   closeWishModal();
   wishInput.value = '';
+  // Save immediately so even an instant refresh/reopen preserves the wish
+  persistWishNow(text);
   tree.launchWishComet(() => {
     showWishBanner(text);
   });
