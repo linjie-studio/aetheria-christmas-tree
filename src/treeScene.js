@@ -4,7 +4,7 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { THEMES, CAMERA_PRESETS } from './themes.js';
+import { THEMES, CAMERA_PRESETS } from './themes.js?v=10';
 import {
   TREE_VERTEX_SHADER,
   TREE_FRAGMENT_SHADER,

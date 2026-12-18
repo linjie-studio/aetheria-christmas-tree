@@ -1,5 +1,5 @@
-import { CelestialAudioEngine } from './audio.js?v=9';
-import { CelestialChristmasTree } from './treeScene.js?v=9';
+import { CelestialAudioEngine } from './audio.js?v=10';
+import { CelestialChristmasTree } from './treeScene.js?v=10';
 
 const container = document.getElementById('canvas-container');
 const loader = document.getElementById('loader');
@@ -349,7 +349,7 @@ if (btnCopyWishLink) {
       ? [...savedWishes.slice(-4), draft]
       : savedWishes.slice(-5);
     const url = new URL(window.location.origin + window.location.pathname);
-    url.searchParams.set('v', '9');
+    url.searchParams.set('v', '10');
     if (toName && toName !== '闪亮的你') {
       url.searchParams.set('to', toName);
     }
