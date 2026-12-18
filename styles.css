@@ -467,19 +467,20 @@ body.cinema-mode .hud-hint {
 }
 
 .code-filename {
-  font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-family: 'Noto Serif SC', serif;
   font-size: 11px;
-  letter-spacing: 0.08em;
-  color: rgba(182, 236, 255, 0.55);
-  margin-bottom: 8px;
+  letter-spacing: 0.22em;
+  color: rgba(255, 224, 155, 0.72);
+  margin-bottom: 10px;
 }
 
 .code-lines {
-  font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 11.5px;
-  line-height: 1.72;
-  color: rgba(214, 236, 255, 0.72);
-  text-shadow: 0 0 14px rgba(120, 200, 255, 0.25);
+  font-family: 'Noto Serif SC', serif;
+  font-size: 13px;
+  line-height: 2.05;
+  letter-spacing: 0.14em;
+  color: rgba(235, 245, 255, 0.82);
+  text-shadow: 0 0 16px rgba(135, 210, 255, 0.32);
   white-space: pre-wrap;
 }
 
@@ -863,16 +864,17 @@ body.cinema-mode .hud-hint {
   .poetic-code {
     top: 62px;
     left: 14px;
-    max-width: 195px;
-    opacity: 0.58;
+    max-width: 210px;
+    opacity: 0.72;
   }
   .code-filename {
     font-size: 9.5px;
-    margin-bottom: 4px;
+    margin-bottom: 5px;
   }
   .code-lines {
-    font-size: 9.5px;
-    line-height: 1.5;
+    font-size: 10.5px;
+    line-height: 1.7;
+    letter-spacing: 0.1em;
   }
   .poetic-letter {
     right: 14px;

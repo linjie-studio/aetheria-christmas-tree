@@ -1,5 +1,5 @@
-import { CelestialAudioEngine } from './audio.js?v=8';
-import { CelestialChristmasTree } from './treeScene.js?v=8';
+import { CelestialAudioEngine } from './audio.js?v=9';
+import { CelestialChristmasTree } from './treeScene.js?v=9';
 
 const container = document.getElementById('canvas-container');
 const loader = document.getElementById('loader');
@@ -17,19 +17,11 @@ const btnReplay = document.getElementById('btn-replay');
 const btnPoetic = document.getElementById('btn-poetic');
 
 const POETIC_CODE_SCRIPT = [
-  '// Aurora on ice · AETHERIA',
-  'const tree = new Pine();',
-  'const light = ice.spark();',
-  'await light.traceLove();',
-  '',
-  'const dust = light.burst();',
-  'dust.unfold(aurora);',
-  'tree.gather(dust);',
-  'await tree.weave();',
-  '',
-  'tree.tip = star(dust);',
-  'sky.bloom(tree.tip);',
-  'write("Merry Christmas");'
+  '冬夜落雪，极光漫过冰原',
+  '拾起一捧未眠的星尘',
+  '顺着风声，编织成你的圣诞树',
+  '点亮树顶星辰，烟火漫天',
+  '愿这一程冬日，温柔且有光'
 ];
 
 const urlParams = new URLSearchParams(window.location.search);
@@ -56,7 +48,7 @@ function runPoeticIntroOverlays() {
 
   const fullCode = POETIC_CODE_SCRIPT.join('\n');
   let charIdx = 0;
-  const codeDelayPerChar = 24;
+  const codeDelayPerChar = 68;
 
   const typeNextCodeChar = () => {
     if (!poeticCodeLinesEl) return;
@@ -357,7 +349,7 @@ if (btnCopyWishLink) {
       ? [...savedWishes.slice(-4), draft]
       : savedWishes.slice(-5);
     const url = new URL(window.location.origin + window.location.pathname);
-    url.searchParams.set('v', '8');
+    url.searchParams.set('v', '9');
     if (toName && toName !== '闪亮的你') {
       url.searchParams.set('to', toName);
     }
