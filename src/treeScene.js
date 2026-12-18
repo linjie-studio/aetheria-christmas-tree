@@ -10,31 +10,32 @@ import {
   TREE_FRAGMENT_SHADER,
   RIBBON_VERTEX_SHADER,
   RIBBON_FRAGMENT_SHADER,
+  SILK_RIBBON_VERTEX_SHADER,
+  SILK_RIBBON_FRAGMENT_SHADER,
   AURORA_VERTEX_SHADER,
   AURORA_FRAGMENT_SHADER,
   ICE_FLOOR_VERTEX_SHADER,
   ICE_FLOOR_FRAGMENT_SHADER,
   SNOW_VERTEX_SHADER,
-  SNOW_FRAGMENT_SHADER
+  SNOW_FRAGMENT_SHADER,
+  METEOR_RAIN_VERTEX_SHADER,
+  METEOR_RAIN_FRAGMENT_SHADER
 } from './shaders.js';
 
 const TREE_HEIGHT = 13.8;
 const BASE_RADIUS = 5.35;
 const TREE_TIERS = 9;
 
-// Helper to compute sculpted tiered conifer radius at height hNorm (0..1) and angle theta
 function getSculptedTreeRadius(hNorm, theta) {
   const taper = Math.pow(1.0 - hNorm, 0.86);
   const tierPos = hNorm * TREE_TIERS;
   const tierFrac = tierPos - Math.floor(tierPos);
-  // Each tier flares out at its bottom and tucks gently under the tier above
   const tierFlare = 0.74 + 0.36 * Math.pow(1.0 - tierFrac, 0.72);
   const branchCount = 7 + Math.floor((1.0 - hNorm) * 7);
   const scallop = 0.90 + 0.14 * Math.cos(theta * branchCount + Math.floor(tierPos) * 1.15);
   return Math.max(0.08, BASE_RADIUS * taper * tierFlare * scallop);
 }
 
-// Helper to map a particle into a 3D tilted 3-arm spiral galaxy
 function sampleGalaxyPosition(seed1, seed2, seed3) {
   const arm = Math.floor(seed1 * 3);
   const radius = Math.pow(seed2, 0.72) * 16.5 + 0.4;
@@ -48,7 +49,6 @@ function sampleGalaxyPosition(seed1, seed2, seed3) {
   const z = Math.sin(angle) * radius;
   const y = thickness + 6.4;
 
-  // Tilt galaxy slightly for dramatic 3D perspective
   const tilt = 0.32;
   const ty = (y - 6.4) * Math.cos(tilt) - z * Math.sin(tilt) + 6.4;
   const tz = (y - 6.4) * Math.sin(tilt) + z * Math.cos(tilt);
@@ -64,33 +64,52 @@ function createStarFlareTexture() {
   const cx = size / 2;
   const cy = size / 2;
 
-  // Soft radial glow
   const grad = ctx.createRadialGradient(cx, cy, 0, cx, cy, cx);
   grad.addColorStop(0.0, 'rgba(255, 255, 255, 1)');
-  grad.addColorStop(0.18, 'rgba(255, 244, 204, 0.85)');
-  grad.addColorStop(0.45, 'rgba(255, 210, 120, 0.25)');
-  grad.addColorStop(1.0, 'rgba(255, 190, 90, 0)');
+  grad.addColorStop(0.18, 'rgba(240, 248, 255, 0.85)');
+  grad.addColorStop(0.45, 'rgba(210, 232, 255, 0.25)');
+  grad.addColorStop(1.0, 'rgba(180, 215, 255, 0)');
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, size, size);
 
-  // Crisp 4-point + diagonal optical rays
   const drawRay = (angle, length, width, alpha) => {
     ctx.save();
     ctx.translate(cx, cy);
     ctx.rotate(angle);
     const rg = ctx.createLinearGradient(-length, 0, length, 0);
     rg.addColorStop(0, 'rgba(255,255,255,0)');
-    rg.addColorStop(0.5, `rgba(255,250,235,${alpha})`);
+    rg.addColorStop(0.5, `rgba(255,252,245,${alpha})`);
     rg.addColorStop(1, 'rgba(255,255,255,0)');
     ctx.fillStyle = rg;
     ctx.fillRect(-length, -width / 2, length * 2, width);
     ctx.restore();
   };
 
-  drawRay(0, cx * 0.96, 4.5, 0.9);
-  drawRay(Math.PI / 2, cx * 0.96, 4.5, 0.9);
-  drawRay(Math.PI / 4, cx * 0.68, 2.5, 0.55);
-  drawRay(-Math.PI / 4, cx * 0.68, 2.5, 0.55);
+  drawRay(0, cx * 0.96, 4.0, 0.9);
+  drawRay(Math.PI / 2, cx * 0.96, 4.0, 0.9);
+  drawRay(Math.PI / 4, cx * 0.65, 2.2, 0.55);
+  drawRay(-Math.PI / 4, cx * 0.65, 2.2, 0.55);
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.needsUpdate = true;
+  return tex;
+}
+
+function createCalligraphyTexture(text = 'Merry Christmas') {
+  const canvas = document.createElement('canvas');
+  canvas.width = 1024;
+  canvas.height = 256;
+  const ctx = canvas.getContext('2d');
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.font = 'italic 400 116px "Great Vibes", "Snell Roundhand", "Brush Script MT", "Georgia", serif';
+
+  ctx.shadowColor = 'rgba(210, 240, 255, 0.95)';
+  ctx.shadowBlur = 24;
+  ctx.fillStyle = 'rgba(255, 252, 245, 0.95)';
+  ctx.fillText(text, canvas.width / 2, canvas.height / 2 + 8);
 
   const tex = new THREE.CanvasTexture(canvas);
   tex.needsUpdate = true;
@@ -104,20 +123,31 @@ export class CelestialChristmasTree {
     this.clock = new THREE.Clock();
     this.elapsed = 0;
 
-    this.currentThemeKey = 'emerald';
-    this.targetTheme = THEMES.emerald;
+    this.currentThemeKey = 'frost';
+    this.targetTheme = THEMES.frost;
+    this.etherealBlend = 1.0; // 1 = ethereal frost-silk (no heavy baubles), 0 = luxury jeweled baubles
+    this.etherealTarget = 1.0;
+
     this.activeColors = {
-      foliageDeep: THEMES.emerald.foliageDeep.clone(),
-      foliageBright: THEMES.emerald.foliageBright.clone(),
-      goldPrimary: THEMES.emerald.goldPrimary.clone(),
-      goldWarm: THEMES.emerald.goldWarm.clone(),
-      accentGem: THEMES.emerald.accentGem.clone(),
-      starColor: THEMES.emerald.starColor.clone(),
-      auroraA: THEMES.emerald.auroraA.clone(),
-      auroraB: THEMES.emerald.auroraB.clone(),
-      skyTop: THEMES.emerald.skyTop.clone(),
-      skyHorizon: THEMES.emerald.skyHorizon.clone()
+      foliageDeep: THEMES.frost.foliageDeep.clone(),
+      foliageBright: THEMES.frost.foliageBright.clone(),
+      goldPrimary: THEMES.frost.goldPrimary.clone(),
+      goldWarm: THEMES.frost.goldWarm.clone(),
+      accentGem: THEMES.frost.accentGem.clone(),
+      starColor: THEMES.frost.starColor.clone(),
+      auroraA: THEMES.frost.auroraA.clone(),
+      auroraB: THEMES.frost.auroraB.clone(),
+      skyTop: THEMES.frost.skyTop.clone(),
+      skyHorizon: THEMES.frost.skyHorizon.clone(),
+      ribbonColor: THEMES.frost.ribbonColor.clone()
     };
+
+    // Cinematic opening choreography state
+    this.introActive = false;
+    this.introTime = 0;
+    this.introApexFired = false;
+    this.buildProgress = 1.0;
+    this.calligraphyOpacity = 0.0;
 
     // Morph state (0 = tree, 1 = galaxy)
     this.morphTarget = 0;
@@ -140,18 +170,21 @@ export class CelestialChristmasTree {
     // Dynamic FX collections
     this.wishComets = [];
     this.bursts = [];
-    this.trailParticles = [];
 
     this._initRenderer();
     this._initScene();
     this._buildAuroraSky();
+    this._buildDistantForest();
     this._buildIceFloor();
+    this._buildFloorCalligraphy();
     this._buildTreeParticles();
     this._buildSpiralRibbons();
+    this._buildSilkRibbons();
     this._buildOrnaments();
     this._buildStarTopper();
     this._buildGiftBoxes();
     this._buildSnowAndEmbers();
+    this._buildMeteorRain();
     this._buildCursorTrailSystem();
     this._bindPointerEvents();
 
@@ -163,17 +196,17 @@ export class CelestialChristmasTree {
     this.renderer = new THREE.WebGLRenderer({
       antialias: true,
       powerPreference: 'high-performance',
-      preserveDrawingBuffer: true // Enables crisp PNG snapshots
+      preserveDrawingBuffer: true
     });
     this.pixelRatio = Math.min(window.devicePixelRatio || 1, 2);
     this.renderer.setPixelRatio(this.pixelRatio);
     this.renderer.setSize(window.innerWidth, window.innerHeight);
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 0.92;
+    this.renderer.toneMappingExposure = 0.94;
     this.container.appendChild(this.renderer.domElement);
 
     this.scene = new THREE.Scene();
-    this.scene.fog = new THREE.FogExp2(0x050b16, 0.0115);
+    this.scene.fog = new THREE.FogExp2(0x050e1c, 0.0125);
 
     this.camera = new THREE.PerspectiveCamera(
       46,
@@ -194,19 +227,17 @@ export class CelestialChristmasTree {
     this.controls.autoRotate = true;
     this.controls.autoRotateSpeed = initCam.autoRotateSpeed;
 
-    // Subtle procedural studio environment for metallic ornament reflections
     const pmrem = new THREE.PMREMGenerator(this.renderer);
     this.scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
     pmrem.dispose();
 
-    // Post-processing HDR Bloom
     this.composer = new EffectComposer(this.renderer);
     this.composer.addPass(new RenderPass(this.scene, this.camera));
     this.bloomPass = new UnrealBloomPass(
       new THREE.Vector2(window.innerWidth, window.innerHeight),
-      THEMES.emerald.bloomStrength,
-      0.38,
-      0.78
+      THEMES.frost.bloomStrength,
+      0.40,
+      0.74
     );
     this.composer.addPass(this.bloomPass);
   }
@@ -215,24 +246,21 @@ export class CelestialChristmasTree {
     this.ambientLight = new THREE.AmbientLight(0xdbeafe, 0.55);
     this.scene.add(this.ambientLight);
 
-    // Warm golden inner tree light
-    this.coreLight = new THREE.PointLight(0xffcf70, 14, 24, 1.5);
+    this.coreLight = new THREE.PointLight(0xa5e6ff, 12, 24, 1.5);
     this.coreLight.position.set(0, 6.2, 0);
     this.scene.add(this.coreLight);
 
-    // Top star light
-    this.starLight = new THREE.PointLight(0xfff1bd, 18, 28, 1.4);
+    this.starLight = new THREE.PointLight(0xf7fcff, 16, 28, 1.4);
     this.starLight.position.set(0, TREE_HEIGHT + 0.65, 0);
     this.scene.add(this.starLight);
 
-    // Rim moonlight
     const rimLight = new THREE.DirectionalLight(0x93c5fd, 1.2);
     rimLight.position.set(-12, 18, -14);
     this.scene.add(rimLight);
   }
 
   _buildAuroraSky() {
-    const skyGeo = new THREE.SphereGeometry(115, 48, 32);
+    const skyGeo = new THREE.SphereGeometry(118, 48, 32);
     this.skyMat = new THREE.ShaderMaterial({
       side: THREE.BackSide,
       depthWrite: false,
@@ -247,12 +275,41 @@ export class CelestialChristmasTree {
       vertexShader: AURORA_VERTEX_SHADER,
       fragmentShader: AURORA_FRAGMENT_SHADER
     });
-    const skyMesh = new THREE.Mesh(skyGeo, this.skyMat);
-    this.scene.add(skyMesh);
+    this.scene.add(new THREE.Mesh(skyGeo, this.skyMat));
+  }
+
+  _buildDistantForest() {
+    // Ring of dark Nordic conifer silhouettes along the horizon for atmospheric depth
+    const count = 84;
+    const coneGeo = new THREE.ConeGeometry(1.4, 7.5, 6);
+    coneGeo.translate(0, 3.75, 0);
+    const forestMat = new THREE.MeshBasicMaterial({
+      color: 0x05101e,
+      transparent: true,
+      opacity: 0.56,
+      depthWrite: false
+    });
+    const mesh = new THREE.InstancedMesh(coneGeo, forestMat, count);
+    mesh.renderOrder = -1;
+    const dummy = new THREE.Object3D();
+
+    for (let i = 0; i < count; i++) {
+      const angle = (i / count) * Math.PI * 2 + (Math.random() - 0.5) * 0.08;
+      const radius = 42 + Math.random() * 24;
+      const sx = 0.8 + Math.random() * 1.4;
+      const sy = 0.65 + Math.random() * 1.55;
+      dummy.position.set(Math.cos(angle) * radius, -0.3, Math.sin(angle) * radius);
+      dummy.scale.set(sx, sy, sx);
+      dummy.rotation.y = Math.random() * Math.PI;
+      dummy.updateMatrix();
+      mesh.setMatrixAt(i, dummy.matrix);
+    }
+    mesh.instanceMatrix.needsUpdate = true;
+    this.scene.add(mesh);
   }
 
   _buildIceFloor() {
-    const floorGeo = new THREE.CircleGeometry(38, 96);
+    const floorGeo = new THREE.CircleGeometry(42, 96);
     floorGeo.rotateX(-Math.PI / 2);
     this.floorMat = new THREE.ShaderMaterial({
       transparent: true,
@@ -274,11 +331,34 @@ export class CelestialChristmasTree {
     this.scene.add(floorMesh);
   }
 
+  _buildFloorCalligraphy() {
+    const tex = createCalligraphyTexture('Merry Christmas');
+    this.calligraphyMat = new THREE.MeshBasicMaterial({
+      map: tex,
+      transparent: true,
+      opacity: 0.0,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false
+    });
+    const plane = new THREE.Mesh(new THREE.PlaneGeometry(11.5, 2.85), this.calligraphyMat);
+    plane.position.set(0, 0.85, 6.2);
+    plane.rotation.x = -0.22;
+    this.calligraphyMesh = plane;
+    this.scene.add(plane);
+
+    // Refresh calligraphy once Google Webfont "Great Vibes" finishes loading
+    if (document.fonts && document.fonts.ready) {
+      document.fonts.ready.then(() => {
+        const freshTex = createCalligraphyTexture('Merry Christmas');
+        this.calligraphyMat.map.dispose();
+        this.calligraphyMat.map = freshTex;
+        this.calligraphyMat.needsUpdate = true;
+      });
+    }
+  }
+
   _buildTreeParticles() {
-    // Split into 2 dedicated layers:
-    // 1) 45,000 velvet conifer foliage needles (NormalBlending -> rich deep color, zero whiteout!)
-    // 2) 11,000 sparkling fairy lights, gems & warm core (AdditiveBlending -> crisp pinpoint sparkle!)
-    const FOLIAGE_COUNT = 45000;
+    const FOLIAGE_COUNT = 46000;
     const LIGHT_COUNT = 11000;
 
     const createLayer = (count, isFoliage) => {
@@ -293,9 +373,9 @@ export class CelestialChristmasTree {
         let pType = 0;
         if (!isFoliage) {
           const rRoll = Math.random();
-          if (rRoll > 0.78) pType = 3; // warm core
-          else if (rRoll > 0.56) pType = 2; // gem sparkle
-          else pType = 1; // fairy light
+          if (rRoll > 0.78) pType = 3;
+          else if (rRoll > 0.56) pType = 2;
+          else pType = 1;
         }
 
         const hNorm = pType === 3
@@ -327,10 +407,10 @@ export class CelestialChristmasTree {
         galaxyPositions[i3 + 2] = gal.z;
 
         const baseSize =
-          pType === 0 ? 1.45 + Math.random() * 1.55 :
-          pType === 1 ? 2.0 + Math.random() * 2.1 :
-          pType === 2 ? 2.3 + Math.random() * 2.0 :
-          1.8 + Math.random() * 1.4;
+          pType === 0 ? 1.35 + Math.random() * 1.45 :
+          pType === 1 ? 1.9 + Math.random() * 2.0 :
+          pType === 2 ? 2.2 + Math.random() * 1.9 :
+          1.7 + Math.random() * 1.3;
 
         meta[i4] = pType;
         meta[i4 + 1] = hNorm;
@@ -345,26 +425,27 @@ export class CelestialChristmasTree {
       return geo;
     };
 
-    const sharedUniforms = {
+    const makeUniforms = () => ({
       uTime: { value: 0 },
       uPixelRatio: { value: this.pixelRatio },
       uMorph: { value: 0 },
+      uBuild: { value: 1.0 },
       uAudioEnergy: { value: 0 },
       uShockwave: { value: -1 },
-      uPointer3D: { value: this.pointer3D },
+      uPointer3D: { value: this.pointer3D.clone() },
       uPointerActive: { value: 0 },
-      uFoliageDeep: { value: this.activeColors.foliageDeep },
-      uFoliageBright: { value: this.activeColors.foliageBright },
-      uGoldPrimary: { value: this.activeColors.goldPrimary },
-      uGoldWarm: { value: this.activeColors.goldWarm },
-      uAccentGem: { value: this.activeColors.accentGem }
-    };
+      uFoliageDeep: { value: this.activeColors.foliageDeep.clone() },
+      uFoliageBright: { value: this.activeColors.foliageBright.clone() },
+      uGoldPrimary: { value: this.activeColors.goldPrimary.clone() },
+      uGoldWarm: { value: this.activeColors.goldWarm.clone() },
+      uAccentGem: { value: this.activeColors.accentGem.clone() }
+    });
 
     this.treeMat = new THREE.ShaderMaterial({
       transparent: true,
       depthWrite: false,
       blending: THREE.NormalBlending,
-      uniforms: sharedUniforms,
+      uniforms: makeUniforms(),
       vertexShader: TREE_VERTEX_SHADER,
       fragmentShader: TREE_FRAGMENT_SHADER
     });
@@ -373,7 +454,7 @@ export class CelestialChristmasTree {
       transparent: true,
       depthWrite: false,
       blending: THREE.AdditiveBlending,
-      uniforms: sharedUniforms,
+      uniforms: makeUniforms(),
       vertexShader: TREE_VERTEX_SHADER,
       fragmentShader: TREE_FRAGMENT_SHADER
     });
@@ -385,33 +466,25 @@ export class CelestialChristmasTree {
   }
 
   _buildSpiralRibbons() {
-    const COUNT = 12000;
+    const COUNT = 11000;
     const positions = new Float32Array(COUNT * 3);
     const galaxyPositions = new Float32Array(COUNT * 3);
     const meta = new Float32Array(COUNT * 3);
-
     const turns = 5.4;
 
     for (let i = 0; i < COUNT; i++) {
       const i3 = i * 3;
-      const strand = i % 2; // 2 interwoven golden ribbons
+      const strand = i % 2;
       const prog = Math.random();
       const angle = prog * Math.PI * 2 * turns + strand * Math.PI;
       const baseR = getSculptedTreeRadius(prog, angle) + 0.24;
+      const widthSpread = (Math.random() - 0.5) * 0.36 * (1.0 - prog * 0.55);
+      const radialJitter = (Math.random() - 0.5) * 0.14;
 
-      // Ribbon width spread
-      const widthSpread = (Math.random() - 0.5) * 0.42 * (1.0 - prog * 0.55);
-      const radialJitter = (Math.random() - 0.5) * 0.16;
+      positions[i3] = Math.cos(angle) * (baseR + radialJitter);
+      positions[i3 + 1] = prog * TREE_HEIGHT + 0.42 + widthSpread;
+      positions[i3 + 2] = Math.sin(angle) * (baseR + radialJitter);
 
-      const x = Math.cos(angle) * (baseR + radialJitter);
-      const z = Math.sin(angle) * (baseR + radialJitter);
-      const y = prog * TREE_HEIGHT + 0.42 + widthSpread;
-
-      positions[i3] = x;
-      positions[i3 + 1] = y;
-      positions[i3 + 2] = z;
-
-      // In galaxy mode, ribbons become luminous twin rings / spiral arms
       const galR = 3.5 + prog * 13.5;
       const galA = prog * Math.PI * 5.0 + strand * Math.PI;
       galaxyPositions[i3] = Math.cos(galA) * galR;
@@ -436,6 +509,7 @@ export class CelestialChristmasTree {
         uTime: { value: 0 },
         uPixelRatio: { value: this.pixelRatio },
         uMorph: { value: 0 },
+        uBuild: { value: 1.0 },
         uAudioEnergy: { value: 0 },
         uShockwave: { value: -1 },
         uGoldPrimary: { value: this.activeColors.goldPrimary },
@@ -445,29 +519,70 @@ export class CelestialChristmasTree {
       fragmentShader: RIBBON_FRAGMENT_SHADER
     });
 
-    this.ribbonPoints = new THREE.Points(geo, this.ribbonMat);
-    this.scene.add(this.ribbonPoints);
+    this.scene.add(new THREE.Points(geo, this.ribbonMat));
+  }
+
+  _buildSilkRibbons() {
+    // Ultra-fine continuous 3D luminous silk light threads wrapping cleanly around the tree
+    this.silkGroup = new THREE.Group();
+    this.silkMat = new THREE.ShaderMaterial({
+      transparent: true,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      uniforms: {
+        uTime: { value: 0 },
+        uBuild: { value: 1.0 },
+        uMorph: { value: 0 },
+        uAudioEnergy: { value: 0 },
+        uRibbonColor: { value: this.activeColors.ribbonColor },
+        uGoldPrimary: { value: this.activeColors.goldPrimary }
+      },
+      vertexShader: SILK_RIBBON_VERTEX_SHADER,
+      fragmentShader: SILK_RIBBON_FRAGMENT_SHADER
+    });
+
+    const strandConfigs = [
+      { turns: 6.2, offset: 0.0, radiusPad: 0.36, thickness: 0.022 },
+      { turns: 5.5, offset: Math.PI * 0.72, radiusPad: 0.52, thickness: 0.015 },
+      { turns: 4.8, offset: Math.PI * 1.42, radiusPad: 0.24, thickness: 0.014 }
+    ];
+
+    strandConfigs.forEach((cfg) => {
+      const pts = [];
+      const steps = 220;
+      for (let i = 0; i <= steps; i++) {
+        const t = i / steps;
+        const angle = t * Math.PI * 2 * cfg.turns + cfg.offset;
+        const r = getSculptedTreeRadius(t, angle) + cfg.radiusPad * (1.0 - t * 0.72);
+        const y = t * TREE_HEIGHT + 0.38;
+        pts.push(new THREE.Vector3(Math.cos(angle) * r, y, Math.sin(angle) * r));
+      }
+      const curve = new THREE.CatmullRomCurve3(pts);
+      const tubeGeo = new THREE.TubeGeometry(curve, 240, cfg.thickness, 6, false);
+      this.silkGroup.add(new THREE.Mesh(tubeGeo, this.silkMat));
+    });
+
+    this.scene.add(this.silkGroup);
   }
 
   _buildOrnaments() {
-    // 240 glossy metallic baubles + 130 faceted crystal diamonds
     this.baubleCount = 240;
     this.crystalCount = 130;
 
-    const baubleGeo = new THREE.SphereGeometry(0.21, 20, 20);
+    const baubleGeo = new THREE.SphereGeometry(0.20, 20, 20);
     const baubleMat = new THREE.MeshStandardMaterial({
       metalness: 0.92,
       roughness: 0.14,
       emissive: new THREE.Color('#221808'),
-      emissiveIntensity: 0.45
+      emissiveIntensity: 0.42
     });
 
-    const crystalGeo = new THREE.OctahedronGeometry(0.22, 0);
+    const crystalGeo = new THREE.OctahedronGeometry(0.20, 0);
     const crystalMat = new THREE.MeshStandardMaterial({
       metalness: 0.85,
       roughness: 0.08,
-      emissive: new THREE.Color('#302612'),
-      emissiveIntensity: 0.65
+      emissive: new THREE.Color('#2a3548'),
+      emissiveIntensity: 0.55
     });
 
     this.baubleMesh = new THREE.InstancedMesh(baubleGeo, baubleMat, this.baubleCount);
@@ -480,7 +595,7 @@ export class CelestialChristmasTree {
     const populate = (count, dataArr) => {
       for (let i = 0; i < count; i++) {
         const hNorm = 0.06 + (i / count) * 0.88;
-        const theta = i * 2.3999632 + Math.random() * 0.35; // Golden angle distribution
+        const theta = i * 2.3999632 + Math.random() * 0.35;
         const r = getSculptedTreeRadius(hNorm, theta) * (0.94 + Math.random() * 0.1);
         const treePos = new THREE.Vector3(
           Math.cos(theta) * r,
@@ -488,10 +603,11 @@ export class CelestialChristmasTree {
           Math.sin(theta) * r
         );
         const galPos = sampleGalaxyPosition(Math.random(), Math.random(), Math.random());
-        const scale = 0.68 + Math.random() * 0.72;
+        const scale = 0.65 + Math.random() * 0.68;
         dataArr.push({
           treePos,
           galPos,
+          hNorm,
           scale,
           phase: Math.random() * Math.PI * 2,
           colorIndex: i % 5
@@ -501,8 +617,7 @@ export class CelestialChristmasTree {
 
     populate(this.baubleCount, this.baubleData);
     populate(this.crystalCount, this.crystalData);
-
-    this._applyOrnamentColors(THEMES.emerald.ornamentColors);
+    this._applyOrnamentColors(THEMES.frost.ornamentColors);
 
     this.scene.add(this.baubleMesh);
     this.scene.add(this.crystalMesh);
@@ -527,11 +642,10 @@ export class CelestialChristmasTree {
     this.starGroup = new THREE.Group();
     this.starGroup.position.set(0, TREE_HEIGHT + 0.78, 0);
 
-    // Sculpted 3D 5-point Bethlehem Star
     const shape = new THREE.Shape();
     const spikes = 5;
-    const outerR = 0.92;
-    const innerR = 0.38;
+    const outerR = 0.90;
+    const innerR = 0.36;
     for (let i = 0; i < spikes * 2; i++) {
       const r = i % 2 === 0 ? outerR : innerR;
       const a = (i / (spikes * 2)) * Math.PI * 2 - Math.PI / 2;
@@ -543,48 +657,46 @@ export class CelestialChristmasTree {
     shape.closePath();
 
     const starGeo = new THREE.ExtrudeGeometry(shape, {
-      depth: 0.22,
+      depth: 0.20,
       bevelEnabled: true,
-      bevelThickness: 0.14,
-      bevelSize: 0.09,
+      bevelThickness: 0.13,
+      bevelSize: 0.08,
       bevelSegments: 2
     });
     starGeo.center();
 
     this.starMat = new THREE.MeshStandardMaterial({
-      color: 0xffe9a8,
-      emissive: 0xd9a036,
-      emissiveIntensity: 1.15,
+      color: 0xffffff,
+      emissive: 0xdbeeff,
+      emissiveIntensity: 1.25,
       metalness: 0.92,
-      roughness: 0.14
+      roughness: 0.12
     });
     this.starMesh = new THREE.Mesh(starGeo, this.starMat);
     this.starGroup.add(this.starMesh);
 
-    // Delicate intersecting celestial gyro rings
-    const ringGeo = new THREE.TorusGeometry(1.32, 0.022, 12, 64);
+    const ringGeo = new THREE.TorusGeometry(1.28, 0.018, 12, 64);
     this.starRingMat = new THREE.MeshBasicMaterial({
-      color: 0xffe49e,
+      color: 0xe6f6ff,
       transparent: true,
-      opacity: 0.75
+      opacity: 0.72
     });
     this.starRing1 = new THREE.Mesh(ringGeo, this.starRingMat);
     this.starRing2 = new THREE.Mesh(ringGeo, this.starRingMat);
     this.starRing2.rotation.x = Math.PI / 2;
     this.starGroup.add(this.starRing1, this.starRing2);
 
-    // Volumetric optical lens-flare corona sprite
     const flareTex = createStarFlareTexture();
     const flareMat = new THREE.SpriteMaterial({
       map: flareTex,
-      color: 0xffe49e,
+      color: 0xeaf6ff,
       transparent: true,
       blending: THREE.AdditiveBlending,
       depthWrite: false,
-      opacity: 0.55
+      opacity: 0.56
     });
     this.starFlare = new THREE.Sprite(flareMat);
-    this.starFlare.scale.set(2.6, 2.6, 1);
+    this.starFlare.scale.set(2.8, 2.8, 1);
     this.starGroup.add(this.starFlare);
 
     this.scene.add(this.starGroup);
@@ -619,7 +731,6 @@ export class CelestialChristmasTree {
       box.position.y = h / 2;
       boxGroup.add(box);
 
-      // Cross metallic ribbons
       const r1 = new THREE.Mesh(new THREE.BoxGeometry(w + 0.04, h + 0.03, 0.1), ribbonMat);
       r1.position.y = h / 2;
       const r2 = new THREE.Mesh(new THREE.BoxGeometry(0.1, h + 0.03, d + 0.04), ribbonMat);
@@ -634,14 +745,14 @@ export class CelestialChristmasTree {
   }
 
   _buildSnowAndEmbers() {
-    const TOTAL = 4000;
+    const TOTAL = 3800;
     const positions = new Float32Array(TOTAL * 3);
     const meta = new Float32Array(TOTAL * 4);
 
     for (let i = 0; i < TOTAL; i++) {
       const i3 = i * 3;
       const i4 = i * 4;
-      const isEmber = i >= 3400 ? 1 : 0;
+      const isEmber = i >= 3200 ? 1 : 0;
 
       const spread = isEmber ? 14 : 44;
       positions[i3] = (Math.random() - 0.5) * spread;
@@ -671,8 +782,63 @@ export class CelestialChristmasTree {
       fragmentShader: SNOW_FRAGMENT_SHADER
     });
 
-    const snowPoints = new THREE.Points(geo, this.snowMat);
-    this.scene.add(snowPoints);
+    this.scene.add(new THREE.Points(geo, this.snowMat));
+  }
+
+  _buildMeteorRain() {
+    // Delicate vertical falling golden-amber starlight rain streaks
+    const COUNT = 130;
+    const positions = new Float32Array(COUNT * 2 * 3);
+    const speeds = new Float32Array(COUNT * 2);
+    const phases = new Float32Array(COUNT * 2);
+    const tails = new Float32Array(COUNT * 2);
+
+    for (let i = 0; i < COUNT; i++) {
+      const angle = Math.random() * Math.PI * 2;
+      const dist = 7.0 + Math.random() * 26.0;
+      const x = Math.cos(angle) * dist;
+      const z = Math.sin(angle) * dist;
+      const y = Math.random() * 32.0;
+      const spd = 2.4 + Math.random() * 3.8;
+      const ph = Math.random();
+
+      const v0 = i * 2;
+      const v1 = v0 + 1;
+      positions[v0 * 3] = x;
+      positions[v0 * 3 + 1] = y;
+      positions[v0 * 3 + 2] = z;
+      positions[v1 * 3] = x;
+      positions[v1 * 3 + 1] = y;
+      positions[v1 * 3 + 2] = z;
+
+      speeds[v0] = spd;
+      speeds[v1] = spd;
+      phases[v0] = ph;
+      phases[v1] = ph;
+      tails[v0] = 0.0;
+      tails[v1] = 1.0;
+    }
+
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+    geo.setAttribute('aSpeed', new THREE.BufferAttribute(speeds, 1));
+    geo.setAttribute('aPhase', new THREE.BufferAttribute(phases, 1));
+    geo.setAttribute('aTail', new THREE.BufferAttribute(tails, 1));
+
+    this.meteorMat = new THREE.ShaderMaterial({
+      transparent: true,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      uniforms: {
+        uTime: { value: 0 },
+        uGoldWarm: { value: this.activeColors.goldWarm },
+        uGoldPrimary: { value: this.activeColors.goldPrimary }
+      },
+      vertexShader: METEOR_RAIN_VERTEX_SHADER,
+      fragmentShader: METEOR_RAIN_FRAGMENT_SHADER
+    });
+
+    this.scene.add(new THREE.LineSegments(geo, this.meteorMat));
   }
 
   _buildCursorTrailSystem() {
@@ -707,7 +873,7 @@ export class CelestialChristmasTree {
         void main() {
           vec4 mv = modelViewMatrix * vec4(position, 1.0);
           gl_Position = projectionMatrix * mv;
-          gl_PointSize = clamp(aSize * uPixelRatio * (150.0 / max(1.0, -mv.z)), 0.0, 32.0);
+          gl_PointSize = clamp(aSize * uPixelRatio * (140.0 / max(1.0, -mv.z)), 0.0, 26.0);
           vAlpha = clamp(aSize / 3.2, 0.0, 1.0);
         }
       `,
@@ -740,7 +906,7 @@ export class CelestialChristmasTree {
       (Math.random() - 0.5) * 0.8
     );
     this.trailLife[idx] = 1.0;
-    this.trailSizes[idx] = 2.6 + Math.random() * 1.4;
+    this.trailSizes[idx] = 2.4 + Math.random() * 1.2;
   }
 
   _bindPointerEvents() {
@@ -751,7 +917,6 @@ export class CelestialChristmasTree {
       this.pointerNDC.y = -(clientY / window.innerHeight) * 2 + 1;
       this.pointerTargetActive = 1.0;
 
-      // Cast onto camera-facing plane passing through tree center
       const camDir = new THREE.Vector3();
       this.camera.getWorldDirection(camDir);
       this.interactionPlane.setFromNormalAndCoplanarPoint(camDir.negate(), new THREE.Vector3(0, 6.2, 0));
@@ -781,10 +946,21 @@ export class CelestialChristmasTree {
   }
 
   // Public API
+  playIntroSequence() {
+    this.morphTarget = 0;
+    this.introActive = true;
+    this.introTime = 0;
+    this.introApexFired = false;
+    this.buildProgress = 0.0;
+    this.calligraphyOpacity = 0.0;
+    this.setCameraPreset('orbit');
+  }
+
   setTheme(key) {
     if (!THEMES[key]) return;
     this.currentThemeKey = key;
     this.targetTheme = THEMES[key];
+    this.etherealTarget = this.targetTheme.etherealMode ? 1.0 : 0.0;
     this._applyOrnamentColors(this.targetTheme.ornamentColors);
     this.triggerShockwave();
   }
@@ -806,8 +982,6 @@ export class CelestialChristmasTree {
     const pos = preset.position.clone();
     const target = preset.target.clone();
 
-    // On portrait / mobile screens, pull camera back smoothly and nudge look-target slightly
-    // so the entire Christmas tree sits dead-center between top header and slim bottom dock.
     if (aspect < 0.95) {
       const portraitFactor = THREE.MathUtils.clamp(0.95 / Math.max(0.42, aspect), 1.0, 1.48);
       const offset = pos.clone().sub(target).multiplyScalar(portraitFactor);
@@ -889,7 +1063,7 @@ export class CelestialChristmasTree {
     geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
     const mat = new THREE.PointsMaterial({
       color: this.activeColors.goldPrimary.clone(),
-      size: 0.28,
+      size: 0.24,
       transparent: true,
       opacity: 1.0,
       blending: THREE.AdditiveBlending,
@@ -933,20 +1107,31 @@ export class CelestialChristmasTree {
     a.auroraB.lerp(t.auroraB, k);
     a.skyTop.lerp(t.skyTop, k);
     a.skyHorizon.lerp(t.skyHorizon, k);
+    a.ribbonColor.lerp(t.ribbonColor, k);
 
+    this.etherealBlend += (this.etherealTarget - this.etherealBlend) * k;
     this.bloomPass.strength += (t.bloomStrength - this.bloomPass.strength) * k;
-    this.starMat.emissive.lerp(t.goldPrimary, k);
+    this.starMat.emissive.lerp(t.starColor, k);
     this.starLight.color.lerp(t.starColor, k);
     this.coreLight.color.lerp(t.goldWarm, k);
-    this.starRingMat.color.lerp(t.goldPrimary, k);
+    this.starRingMat.color.lerp(t.ribbonColor, k);
     this.starFlare.material.color.lerp(t.starColor, k);
   }
 
   _updateOrnaments(time, morph) {
     const dummy = this._dummy;
-    const updateSet = (mesh, dataArr, isCrystal) => {
+    // In ethereal frost-silk mode, hide opaque metallic baubles and keep only ultra-delicate miniature ice crystals
+    const baubleVis = Math.max(0, 1.0 - this.etherealBlend);
+    const crystalScaleMult = THREE.MathUtils.lerp(1.0, 0.38, this.etherealBlend);
+
+    this.baubleMesh.visible = baubleVis > 0.03 && this.buildProgress > 0.12;
+    this.crystalMesh.visible = this.buildProgress > 0.12;
+
+    const updateSet = (mesh, dataArr, isCrystal, visMult) => {
+      if (!mesh.visible) return;
       for (let i = 0; i < dataArr.length; i++) {
         const d = dataArr[i];
+        const buildMask = THREE.MathUtils.smoothstep(this.buildProgress, d.hNorm * 0.78, d.hNorm * 0.78 + 0.16);
         const pos = dummy.position;
         pos.lerpVectors(d.treePos, d.galPos, morph);
 
@@ -964,20 +1149,19 @@ export class CelestialChristmasTree {
           time * 0.6 + d.phase,
           isCrystal ? time * 0.5 : 0
         );
-        const s = d.scale * (1.0 - morph * 0.2);
-        dummy.scale.setScalar(s);
+        const s = d.scale * visMult * buildMask * (1.0 - morph * 0.2);
+        dummy.scale.setScalar(Math.max(0.0001, s));
         dummy.updateMatrix();
         mesh.setMatrixAt(i, dummy.matrix);
       }
       mesh.instanceMatrix.needsUpdate = true;
     };
 
-    updateSet(this.baubleMesh, this.baubleData, false);
-    updateSet(this.crystalMesh, this.crystalData, true);
+    updateSet(this.baubleMesh, this.baubleData, false, baubleVis);
+    updateSet(this.crystalMesh, this.crystalData, true, crystalScaleMult);
   }
 
   _updateDynamicFX(dt) {
-    // Cursor trail particles
     let trailDirty = false;
     for (let i = 0; i < this.maxTrail; i++) {
       if (this.trailLife[i] > 0) {
@@ -990,7 +1174,7 @@ export class CelestialChristmasTree {
           this.trailPositions[i * 3] += this.trailVelocities[i].x * dt;
           this.trailPositions[i * 3 + 1] += this.trailVelocities[i].y * dt;
           this.trailPositions[i * 3 + 2] += this.trailVelocities[i].z * dt;
-          this.trailSizes[i] = this.trailLife[i] * 3.4;
+          this.trailSizes[i] = this.trailLife[i] * 3.0;
         }
         trailDirty = true;
       }
@@ -1000,7 +1184,6 @@ export class CelestialChristmasTree {
       this.trailPoints.geometry.attributes.aSize.needsUpdate = true;
     }
 
-    // Wish comets spiraling up to the star topper
     for (let i = this.wishComets.length - 1; i >= 0; i--) {
       const c = this.wishComets[i];
       c.progress += dt * 0.42;
@@ -1022,7 +1205,6 @@ export class CelestialChristmasTree {
       }
     }
 
-    // Firework bursts
     for (let i = this.bursts.length - 1; i >= 0; i--) {
       const b = this.bursts[i];
       b.life -= dt * 0.72;
@@ -1054,19 +1236,48 @@ export class CelestialChristmasTree {
     const energy = this.audio.getEnergy();
     this._updateThemeLerp(dt);
 
-    // Smooth morph
-    this.morphCurrent += (this.morphTarget - this.morphCurrent) * Math.min(1, dt * 2.2);
+    // Advance cinematic opening choreography
+    if (this.introActive) {
+      this.introTime += dt;
+      const weaveT = THREE.MathUtils.clamp((this.introTime - 0.35) / 4.8, 0, 1);
+      this.buildProgress = 1 - Math.pow(1 - weaveT, 2.6);
 
-    // Smooth pointer influence
+      if (this.introTime > 5.15 && !this.introApexFired) {
+        this.introApexFired = true;
+        this.triggerShockwave();
+        this._spawnFireworkBurst(new THREE.Vector3(0, TREE_HEIGHT + 0.78, 0));
+        this._spawnFireworkBurst(new THREE.Vector3(6.5, 11.2, -4.5));
+      }
+
+      if (this.introTime > 5.6) {
+        this.calligraphyOpacity = Math.min(0.88, this.calligraphyOpacity + dt * 0.65);
+      }
+      if (this.introTime > 8.5) {
+        this.introActive = false;
+        this.buildProgress = 1.0;
+      }
+    } else {
+      this.calligraphyOpacity = THREE.MathUtils.lerp(
+        this.calligraphyOpacity,
+        (1.0 - this.morphCurrent) * 0.85,
+        Math.min(1, dt * 2.5)
+      );
+    }
+
+    this.calligraphyMat.opacity = this.calligraphyOpacity * (1.0 - this.morphCurrent);
+    // Keep "Merry Christmas" gracefully centered in front of the tree base facing the camera
+    const camAngle = Math.atan2(this.camera.position.x, this.camera.position.z);
+    this.calligraphyMesh.position.set(Math.sin(camAngle) * 6.4, 0.78, Math.cos(camAngle) * 6.4);
+    this.calligraphyMesh.lookAt(this.camera.position.x, 2.0, this.camera.position.z);
+
+    this.morphCurrent += (this.morphTarget - this.morphCurrent) * Math.min(1, dt * 2.2);
     this.pointerActive += (this.pointerTargetActive - this.pointerActive) * Math.min(1, dt * 6.0);
 
-    // Advance shockwave
     if (this.shockwave > 0) {
       this.shockwave += dt * 0.92;
       if (this.shockwave > 1.35) this.shockwave = -1;
     }
 
-    // Smooth camera preset transition
     if (this.camTransition) {
       this.camTransition.progress += dt / this.camTransition.duration;
       const t = Math.min(1, this.camTransition.progress);
@@ -1076,10 +1287,10 @@ export class CelestialChristmasTree {
       if (t >= 1) this.camTransition = null;
     }
 
-    // Update shader uniforms (both foliage & fairy-light layers)
     for (const mat of [this.treeMat, this.treeLightsMat]) {
       mat.uniforms.uTime.value = this.elapsed;
       mat.uniforms.uMorph.value = this.morphCurrent;
+      mat.uniforms.uBuild.value = this.buildProgress;
       mat.uniforms.uAudioEnergy.value = energy;
       mat.uniforms.uShockwave.value = this.shockwave;
       mat.uniforms.uPointerActive.value = this.pointerActive;
@@ -1093,8 +1304,14 @@ export class CelestialChristmasTree {
 
     this.ribbonMat.uniforms.uTime.value = this.elapsed;
     this.ribbonMat.uniforms.uMorph.value = this.morphCurrent;
+    this.ribbonMat.uniforms.uBuild.value = this.buildProgress;
     this.ribbonMat.uniforms.uAudioEnergy.value = energy;
     this.ribbonMat.uniforms.uShockwave.value = this.shockwave;
+
+    this.silkMat.uniforms.uTime.value = this.elapsed;
+    this.silkMat.uniforms.uBuild.value = this.buildProgress;
+    this.silkMat.uniforms.uMorph.value = this.morphCurrent;
+    this.silkMat.uniforms.uAudioEnergy.value = energy;
 
     this.skyMat.uniforms.uTime.value = this.elapsed;
     this.skyMat.uniforms.uAudioEnergy.value = energy;
@@ -1105,20 +1322,22 @@ export class CelestialChristmasTree {
     this.floorMat.uniforms.uShockwave.value = this.shockwave;
 
     this.snowMat.uniforms.uTime.value = this.elapsed;
+    this.meteorMat.uniforms.uTime.value = this.elapsed;
 
-    // Animate 3D star topper
+    // Star topper blooms smoothly at end of weave
+    const starBuild = THREE.MathUtils.smoothstep(this.buildProgress, 0.78, 1.0);
     this.starMesh.rotation.y = this.elapsed * 0.9;
     this.starRing1.rotation.x = this.elapsed * 0.65;
     this.starRing1.rotation.y = this.elapsed * 0.45;
     this.starRing2.rotation.y = -this.elapsed * 0.7;
     this.starRing2.rotation.z = this.elapsed * 0.5;
-    const starScale = 1.0 + Math.sin(this.elapsed * 2.8) * 0.06 + energy * 0.25;
-    this.starGroup.scale.setScalar(starScale);
+    const starScale = starBuild * (1.0 + Math.sin(this.elapsed * 2.8) * 0.05 + energy * 0.22);
+    this.starGroup.scale.setScalar(Math.max(0.0001, starScale));
     this.starGroup.position.y = THREE.MathUtils.lerp(TREE_HEIGHT + 0.78, 6.4, this.morphCurrent);
-    this.starFlare.scale.setScalar(2.5 + energy * 0.9 + Math.sin(this.elapsed * 3.5) * 0.25);
+    this.starFlare.scale.setScalar(2.6 + energy * 0.9 + Math.sin(this.elapsed * 3.5) * 0.25);
 
-    // Fade/scale gift boxes softly when morphing into galaxy
-    const giftScale = Math.max(0.001, 1.0 - this.morphCurrent * 1.15);
+    // Luxury gift boxes visible in non-ethereal themes (emerald / rosegold / cyber)
+    const giftScale = Math.max(0.001, (1.0 - this.morphCurrent * 1.15) * (1.0 - this.etherealBlend) * this.buildProgress);
     this.giftGroup.scale.setScalar(giftScale);
     this.giftGroup.visible = giftScale > 0.02;
 

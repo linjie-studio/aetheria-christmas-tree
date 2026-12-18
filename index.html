@@ -6,8 +6,8 @@
   <title>AETHERIA · 穹顶星辉 3D 圣诞树</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;600;700&family=Noto+Serif+SC:wght@300;500;700&family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="./styles.css?v=7" />
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;600;700&family=Great+Vibes&family=JetBrains+Mono:wght@300;400&family=Noto+Serif+SC:wght@300;500;700&family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="./styles.css?v=8" />
   <script type="importmap">
     {
       "imports": {
@@ -24,8 +24,20 @@
   <div id="loader" class="loader">
     <div class="loader-ring"></div>
     <div class="loader-title">AETHERIA</div>
-    <div class="loader-sub">正在编织 70,000 颗星辉粒子...</div>
+    <div class="loader-sub">正在编织冬夜极光与 70,000 颗星辉...</div>
   </div>
+
+  <!-- Poetic Code Typewriter Overlay (Upper Left, synced with cinematic intro) -->
+  <section id="poetic-code" class="poetic-code" aria-hidden="true">
+    <div class="code-filename">aetheria.js</div>
+    <pre id="poetic-code-lines" class="code-lines"></pre>
+  </section>
+
+  <!-- Poetic Dedicated Blessing Letter (Lower Right, customizable via ?to=&msg=) -->
+  <section id="poetic-letter" class="poetic-letter" aria-live="polite">
+    <div id="letter-to" class="letter-to"></div>
+    <p id="letter-body" class="letter-body"></p>
+  </section>
 
   <!-- Floating Wish Banner & Sky Scrolling Stream -->
   <div id="wish-sky-stream" class="wish-sky-stream" aria-live="polite"></div>
@@ -37,12 +49,20 @@
   <!-- Top Header -->
   <header id="hud-header" class="hud-header">
     <div class="brand">
-      <div class="brand-badge">✦ WINTER SOLSTICE EDITION</div>
+      <div class="brand-badge">✦ WINTER SOLSTICE CINEMA EDITION</div>
       <h1 class="brand-title">AETHERIA</h1>
       <p class="brand-sub">穹顶星辉 · 沉浸式 3D 粒子圣诞树</p>
     </div>
 
     <div class="top-actions">
+      <button id="btn-replay" class="icon-pill" title="重映开场编舞 (R)">
+        <span class="pill-icon">↻</span>
+        <span class="pill-label">重映序幕</span>
+      </button>
+      <button id="btn-poetic" class="icon-pill active" title="显示/隐藏诗意代码与告白信 (P)">
+        <span class="pill-icon">✎</span>
+        <span class="pill-label">诗意字幕</span>
+      </button>
       <button id="btn-music" class="icon-pill" title="八音盒音乐联动 (M)">
         <span class="pill-dot"></span>
         <span class="pill-icon">♫</span>
@@ -89,13 +109,13 @@
   <footer id="hud-dock" class="hud-dock">
     <!-- Theme Switcher -->
     <div class="dock-group themes-group">
-      <button class="theme-chip active" data-theme="emerald" title="鎏金翡翠 (1)">
+      <button class="theme-chip active" data-theme="frost" title="冰晶星纱 (1)">
+        <span class="swatch" style="--c1:#b6ecff; --c2:#4a6cf7;"></span>
+        <span>冰晶星纱</span>
+      </button>
+      <button class="theme-chip" data-theme="emerald" title="鎏金翡翠 (2)">
         <span class="swatch" style="--c1:#146b47; --c2:#ffd97d;"></span>
         <span>鎏金翡翠</span>
-      </button>
-      <button class="theme-chip" data-theme="aurora" title="极光星钻 (2)">
-        <span class="swatch" style="--c1:#00f5d4; --c2:#8b5cf6;"></span>
-        <span>极光星钻</span>
       </button>
       <button class="theme-chip" data-theme="rosegold" title="玫瑰粉金 (3)">
         <span class="swatch" style="--c1:#ff7aa2; --c2:#ffd8be;"></span>
@@ -120,7 +140,7 @@
         <span class="magic-icon">✦</span>
         <span>星辉脉冲</span>
       </button>
-      <button id="btn-wish-open" class="magic-btn" title="放飞心愿流星">
+      <button id="btn-wish-open" class="magic-btn" title="放飞心愿流星 / 定制告白链接">
         <span class="magic-icon">☄</span>
         <span>许愿流星</span>
       </button>
@@ -129,39 +149,42 @@
 
   <!-- Subtle Gesture Hint -->
   <div id="hud-hint" class="hud-hint">
-    拖拽旋转 · 滚轮缩放 · 移动鼠标触发星尘引力 · 双击释放星辉烟花 · 空格切换星河形态
+    拖拽旋转 · 滚轮缩放 · 移动鼠标触发星尘引力 · 双击释放星辉烟花 · 空格切换星河 · R 重映序幕
   </div>
 
-  <!-- Wish Modal -->
+  <!-- Wish & Dedicated Letter Modal -->
   <div id="wish-modal" class="wish-modal hidden" role="dialog" aria-modal="true" aria-labelledby="wish-modal-title">
     <div class="wish-card">
       <div class="wish-card-header">
-        <h2 id="wish-modal-title">✦ 放飞圣诞星愿</h2>
+        <h2 id="wish-modal-title">✦ 放飞星愿 · 定制专属祝福</h2>
         <button id="btn-wish-close" class="wish-close" aria-label="关闭">✕</button>
       </div>
-      <p class="wish-card-desc">写下一句祝福或心愿，它将化作金色流星环绕树身升空，点亮树顶星辰。</p>
+      <p class="wish-card-desc">写下一句星愿放飞夜空，也可填上收件人昵称，一键生成带专属开场告白信的分享链接。</p>
       <form id="wish-form" class="wish-form">
+        <input
+          id="wish-to-input"
+          type="text"
+          maxlength="20"
+          placeholder="收件人昵称（选填，默认：闪亮的你）"
+          autocomplete="off"
+        />
         <input
           id="wish-input"
           type="text"
           maxlength="48"
-          placeholder="例如：愿岁岁常欢愉，万事皆胜意 ✨"
+          placeholder="写下你的圣诞星愿..."
           autocomplete="off"
         />
-        <div class="wish-presets">
-          <button type="button" class="wish-tag">Merry Christmas ✦</button>
-          <button type="button" class="wish-tag">平安喜乐，万事顺遂</button>
-          <button type="button" class="wish-tag">星河长明，所愿皆成</button>
-        </div>
+        <div class="wish-presets"></div>
         <button type="submit" class="wish-submit">点亮并放飞流星 ☄</button>
         <div class="wish-footer-actions">
-          <button type="button" id="btn-copy-wish-link" class="wish-link-btn">✦ 复制带星愿的分享链接</button>
+          <button type="button" id="btn-copy-wish-link" class="wish-link-btn">✦ 复制带星愿与告白信的专属链接</button>
           <button type="button" id="btn-clear-wishes" class="wish-link-btn muted">清空本地星愿</button>
         </div>
       </form>
     </div>
   </div>
 
-  <script type="module" src="./src/main.js?v=7"></script>
+  <script type="module" src="./src/main.js?v=8"></script>
 </body>
 </html>

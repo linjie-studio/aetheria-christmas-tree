@@ -1,5 +1,5 @@
-import { CelestialAudioEngine } from './audio.js?v=5';
-import { CelestialChristmasTree } from './treeScene.js?v=5';
+import { CelestialAudioEngine } from './audio.js?v=8';
+import { CelestialChristmasTree } from './treeScene.js?v=8';
 
 const container = document.getElementById('canvas-container');
 const loader = document.getElementById('loader');
@@ -7,14 +7,120 @@ const loader = document.getElementById('loader');
 const audio = new CelestialAudioEngine();
 const tree = new CelestialChristmasTree(container, audio);
 
-// Dismiss loader smoothly once first frames render
+// Poetic Code Typewriter & Dedicated Letter
+const poeticCodeEl = document.getElementById('poetic-code');
+const poeticCodeLinesEl = document.getElementById('poetic-code-lines');
+const poeticLetterEl = document.getElementById('poetic-letter');
+const letterToEl = document.getElementById('letter-to');
+const letterBodyEl = document.getElementById('letter-body');
+const btnReplay = document.getElementById('btn-replay');
+const btnPoetic = document.getElementById('btn-poetic');
+
+const POETIC_CODE_SCRIPT = [
+  '// Aurora on ice · AETHERIA',
+  'const tree = new Pine();',
+  'const light = ice.spark();',
+  'await light.traceLove();',
+  '',
+  'const dust = light.burst();',
+  'dust.unfold(aurora);',
+  'tree.gather(dust);',
+  'await tree.weave();',
+  '',
+  'tree.tip = star(dust);',
+  'sky.bloom(tree.tip);',
+  'write("Merry Christmas");'
+];
+
+const urlParams = new URLSearchParams(window.location.search);
+let currentRecipient = (urlParams.get('to') || '闪亮的你').trim();
+let currentLetterMsg = (
+  urlParams.get('msg') ||
+  '圣诞快乐！但愿这个冬天，爱与星光同在，在无法预料的未来里，平安顺遂，万事胜意。'
+).trim();
+
+let typewriterTimers = [];
+let poeticVisible = true;
+
+function clearTypewriterTimers() {
+  typewriterTimers.forEach((id) => clearTimeout(id));
+  typewriterTimers = [];
+}
+
+function runPoeticIntroOverlays() {
+  clearTypewriterTimers();
+  if (poeticCodeLinesEl) poeticCodeLinesEl.textContent = '';
+  if (poeticLetterEl) poeticLetterEl.classList.remove('visible');
+  if (letterToEl) letterToEl.textContent = '';
+  if (letterBodyEl) letterBodyEl.textContent = '';
+
+  const fullCode = POETIC_CODE_SCRIPT.join('\n');
+  let charIdx = 0;
+  const codeDelayPerChar = 24;
+
+  const typeNextCodeChar = () => {
+    if (!poeticCodeLinesEl) return;
+    charIdx++;
+    poeticCodeLinesEl.textContent = fullCode.slice(0, charIdx);
+    if (charIdx < fullCode.length) {
+      typewriterTimers.push(setTimeout(typeNextCodeChar, codeDelayPerChar));
+    }
+  };
+  typewriterTimers.push(setTimeout(typeNextCodeChar, 550));
+
+  // Reveal dedicated letter smoothly right as the star topper ignites
+  typewriterTimers.push(
+    setTimeout(() => {
+      if (!poeticLetterEl) return;
+      letterToEl.textContent = `TO: ${currentRecipient}`;
+      poeticLetterEl.classList.add('visible');
+
+      let msgIdx = 0;
+      const typeNextMsgChar = () => {
+        msgIdx++;
+        letterBodyEl.textContent = currentLetterMsg.slice(0, msgIdx);
+        if (msgIdx < currentLetterMsg.length) {
+          typewriterTimers.push(setTimeout(typeNextMsgChar, 58));
+        }
+      };
+      typeNextMsgChar();
+    }, 5100)
+  );
+}
+
+function startFullIntro() {
+  tree.playIntroSequence();
+  runPoeticIntroOverlays();
+}
+
+// Dismiss loader smoothly and launch the 10-second cinematic opening choreography
 requestAnimationFrame(() => {
   setTimeout(() => {
     loader.classList.add('fade-out');
-  }, 450);
+    startFullIntro();
+  }, 420);
 });
 
 window.addEventListener('resize', () => tree.resize());
+
+// Replay intro button
+if (btnReplay) {
+  btnReplay.addEventListener('click', () => {
+    startFullIntro();
+    audio.playChimeBurst();
+  });
+}
+
+// Toggle poetic overlays
+function togglePoeticOverlay() {
+  poeticVisible = !poeticVisible;
+  btnPoetic.classList.toggle('active', poeticVisible);
+  poeticCodeEl.classList.toggle('hidden-poetic', !poeticVisible);
+  poeticLetterEl.classList.toggle('hidden-poetic', !poeticVisible);
+}
+if (btnPoetic) {
+  btnPoetic.addEventListener('click', togglePoeticOverlay);
+}
 
 // Theme chips
 const themeChips = document.querySelectorAll('.theme-chip');
@@ -85,11 +191,12 @@ btnSnapshot.addEventListener('click', () => {
   a.click();
 });
 
-// Wish Lantern Modal & Banner
+// Wish Lantern Modal, Randomized Presets & Persistent Sky Stream
 const wishModal = document.getElementById('wish-modal');
 const btnWishOpen = document.getElementById('btn-wish-open');
 const btnWishClose = document.getElementById('btn-wish-close');
 const wishForm = document.getElementById('wish-form');
+const wishToInput = document.getElementById('wish-to-input');
 const wishInput = document.getElementById('wish-input');
 const wishBanner = document.getElementById('wish-banner');
 const wishBannerText = document.getElementById('wish-banner-text');
@@ -169,6 +276,9 @@ let savedWishes = loadSavedWishes();
 
 function openWishModal() {
   refreshRandomWishPresets();
+  if (wishToInput && !wishToInput.value && currentRecipient !== '闪亮的你') {
+    wishToInput.value = currentRecipient;
+  }
   wishModal.classList.remove('hidden');
   setTimeout(() => wishInput.focus(), 60);
 }
@@ -206,7 +316,6 @@ function addScrollingWish(text, staggerDelay = 0) {
   item.append(starLeft, label, starRight);
   wishSkyStream.appendChild(item);
 
-  // Keep at most 12 active scrolling wishes so the night sky stays serene
   while (wishSkyStream.children.length > 12) {
     wishSkyStream.removeChild(wishSkyStream.firstChild);
   }
@@ -228,11 +337,8 @@ function showWishBanner(text) {
   }, 3600);
 }
 
-// Restore saved wishes + any wishes passed via ?wish= URL parameter
-// Use negative delay on first item so it is IMMEDIATELY visible gliding in the sky upon reopen!
 (function restoreInitialWishes() {
-  const params = new URLSearchParams(window.location.search);
-  const urlWishes = params.getAll('wish').map((w) => w.trim()).filter(Boolean);
+  const urlWishes = urlParams.getAll('wish').map((w) => w.trim()).filter(Boolean);
   const combined = [...savedWishes];
   urlWishes.forEach((w) => {
     if (!combined.includes(w)) combined.push(w);
@@ -246,11 +352,18 @@ function showWishBanner(text) {
 if (btnCopyWishLink) {
   btnCopyWishLink.addEventListener('click', async () => {
     const draft = wishInput.value.trim();
+    const toName = (wishToInput ? wishToInput.value.trim() : '') || currentRecipient;
     const wishesToShare = draft
       ? [...savedWishes.slice(-4), draft]
       : savedWishes.slice(-5);
     const url = new URL(window.location.origin + window.location.pathname);
-    url.searchParams.set('v', '7');
+    url.searchParams.set('v', '8');
+    if (toName && toName !== '闪亮的你') {
+      url.searchParams.set('to', toName);
+    }
+    if (draft) {
+      url.searchParams.set('msg', draft);
+    }
     (wishesToShare.length ? wishesToShare : ['Merry Christmas · 星河长明 ✦']).forEach((w) => {
       url.searchParams.append('wish', w);
     });
@@ -258,12 +371,12 @@ if (btnCopyWishLink) {
     try {
       await navigator.clipboard.writeText(shareStr);
       const orig = btnCopyWishLink.textContent;
-      btnCopyWishLink.textContent = '✓ 已复制！发给朋友即可看到星愿';
+      btnCopyWishLink.textContent = '✓ 已复制！发给 TA 即可看到专属开场';
       setTimeout(() => {
         btnCopyWishLink.textContent = orig;
       }, 2600);
     } catch {
-      window.prompt('复制下方链接发送给朋友，打开即可看到你的星愿：', shareStr);
+      window.prompt('复制下方链接发送给朋友：', shareStr);
     }
   });
 }
@@ -291,10 +404,14 @@ refreshRandomWishPresets();
 
 wishForm.addEventListener('submit', (e) => {
   e.preventDefault();
+  const toVal = wishToInput ? wishToInput.value.trim() : '';
+  if (toVal) {
+    currentRecipient = toVal;
+    if (letterToEl) letterToEl.textContent = `TO: ${currentRecipient}`;
+  }
   const text = wishInput.value.trim() || 'Merry Christmas · 星河长明 ✦';
   closeWishModal();
   wishInput.value = '';
-  // Save immediately so even an instant refresh/reopen preserves the wish
   persistWishNow(text);
   tree.launchWishComet(() => {
     showWishBanner(text);
@@ -314,12 +431,16 @@ window.addEventListener('keydown', (e) => {
     handleMusicToggle();
   } else if (e.key === 'h' || e.key === 'H') {
     toggleCinemaMode();
+  } else if (e.key === 'r' || e.key === 'R') {
+    startFullIntro();
+  } else if (e.key === 'p' || e.key === 'P') {
+    togglePoeticOverlay();
   } else if (e.key === 's' || e.key === 'S') {
     btnSnapshot.click();
   } else if (e.key === '1') {
-    selectTheme('emerald');
+    selectTheme('frost');
   } else if (e.key === '2') {
-    selectTheme('aurora');
+    selectTheme('emerald');
   } else if (e.key === '3') {
     selectTheme('rosegold');
   } else if (e.key === '4') {
