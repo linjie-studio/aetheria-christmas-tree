@@ -95,6 +95,82 @@ function createStarFlareTexture() {
   return tex;
 }
 
+function createSnowflakeTexture() {
+  const size = 256;
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext('2d');
+  const cx = size / 2;
+  const cy = size / 2;
+
+  // Soft icy radial aura
+  const aura = ctx.createRadialGradient(cx, cy, 4, cx, cy, cx * 0.92);
+  aura.addColorStop(0.0, 'rgba(255, 255, 255, 0.92)');
+  aura.addColorStop(0.25, 'rgba(190, 238, 255, 0.45)');
+  aura.addColorStop(0.65, 'rgba(140, 220, 255, 0.10)');
+  aura.addColorStop(1.0, 'rgba(140, 220, 255, 0)');
+  ctx.fillStyle = aura;
+  ctx.fillRect(0, 0, size, size);
+
+  // Crisp 6-branch crystalline dendritic snowflake
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.96)';
+  ctx.lineCap = 'round';
+  ctx.shadowColor = 'rgba(160, 230, 255, 0.95)';
+  ctx.shadowBlur = 10;
+
+  for (let i = 0; i < 6; i++) {
+    ctx.save();
+    ctx.rotate((i * Math.PI) / 3);
+
+    // Main crystal spine
+    ctx.lineWidth = 4.2;
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.lineTo(0, -94);
+    ctx.stroke();
+
+    // Inner V-branches
+    ctx.lineWidth = 3.0;
+    [34, 58, 78].forEach((dist, idx) => {
+      const len = idx === 0 ? 22 : idx === 1 ? 26 : 15;
+      ctx.beginPath();
+      ctx.moveTo(0, -dist);
+      ctx.lineTo(-len * 0.72, -dist - len * 0.68);
+      ctx.moveTo(0, -dist);
+      ctx.lineTo(len * 0.72, -dist - len * 0.68);
+      ctx.stroke();
+    });
+
+    // Tiny crystal tip diamond
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.95)';
+    ctx.beginPath();
+    ctx.arc(0, -96, 3.2, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  // Central hexagonal crystal jewel
+  ctx.lineWidth = 2.6;
+  ctx.beginPath();
+  for (let i = 0; i < 6; i++) {
+    const a = (i * Math.PI) / 3;
+    const x = Math.cos(a) * 18;
+    const y = Math.sin(a) * 18;
+    if (i === 0) ctx.moveTo(x, y);
+    else ctx.lineTo(x, y);
+  }
+  ctx.closePath();
+  ctx.stroke();
+  ctx.restore();
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.needsUpdate = true;
+  return tex;
+}
+
 function createCalligraphyTexture(text = 'Merry Christmas') {
   const canvas = document.createElement('canvas');
   canvas.width = 1024;
@@ -181,6 +257,7 @@ export class CelestialChristmasTree {
     this._buildSpiralRibbons();
     this._buildSilkRibbons();
     this._buildOrnaments();
+    this._buildFrostCharms();
     this._buildStarTopper();
     this._buildGiftBoxes();
     this._buildSnowAndEmbers();
@@ -621,6 +698,112 @@ export class CelestialChristmasTree {
 
     this.scene.add(this.baubleMesh);
     this.scene.add(this.crystalMesh);
+  }
+
+  _buildFrostCharms() {
+    // 1) 36 Glowing Hexagonal Snowflake Ornaments (swaying softly on outer boughs)
+    this.snowflakeCount = 36;
+    const flakeTex = createSnowflakeTexture();
+    this.snowflakeMat = new THREE.MeshBasicMaterial({
+      map: flakeTex,
+      color: 0xeaf8ff,
+      transparent: true,
+      opacity: 0.92,
+      blending: THREE.AdditiveBlending,
+      side: THREE.DoubleSide,
+      depthWrite: false
+    });
+    const flakeGeo = new THREE.PlaneGeometry(0.76, 0.76);
+    this.snowflakeMesh = new THREE.InstancedMesh(flakeGeo, this.snowflakeMat, this.snowflakeCount);
+    this.snowflakeData = [];
+
+    for (let i = 0; i < this.snowflakeCount; i++) {
+      const hNorm = 0.08 + (i / this.snowflakeCount) * 0.84;
+      const theta = i * 2.3999632 + 0.6;
+      const r = getSculptedTreeRadius(hNorm, theta) + 0.28;
+      this.snowflakeData.push({
+        treePos: new THREE.Vector3(Math.cos(theta) * r, hNorm * TREE_HEIGHT + 0.4, Math.sin(theta) * r),
+        galPos: sampleGalaxyPosition(Math.random(), Math.random(), Math.random()),
+        hNorm,
+        scale: 0.72 + Math.random() * 0.56,
+        phase: Math.random() * Math.PI * 2,
+        rotSpeed: (Math.random() > 0.5 ? 1 : -1) * (0.45 + Math.random() * 0.55)
+      });
+    }
+    this.scene.add(this.snowflakeMesh);
+
+    // 2) 42 Champagne-Gold Mini 5-Point Star Charms
+    this.miniStarCount = 42;
+    const starShape = new THREE.Shape();
+    for (let i = 0; i < 10; i++) {
+      const r = i % 2 === 0 ? 0.21 : 0.085;
+      const a = (i / 10) * Math.PI * 2 - Math.PI / 2;
+      const x = Math.cos(a) * r;
+      const y = -Math.sin(a) * r;
+      if (i === 0) starShape.moveTo(x, y);
+      else starShape.lineTo(x, y);
+    }
+    starShape.closePath();
+    const miniStarGeo = new THREE.ExtrudeGeometry(starShape, {
+      depth: 0.05,
+      bevelEnabled: true,
+      bevelThickness: 0.025,
+      bevelSize: 0.02,
+      bevelSegments: 1
+    });
+    miniStarGeo.center();
+
+    this.miniStarMat = new THREE.MeshStandardMaterial({
+      color: 0xffe8a8,
+      emissive: 0xd89b32,
+      emissiveIntensity: 0.95,
+      metalness: 0.94,
+      roughness: 0.14
+    });
+    this.miniStarMesh = new THREE.InstancedMesh(miniStarGeo, this.miniStarMat, this.miniStarCount);
+    this.miniStarData = [];
+
+    for (let i = 0; i < this.miniStarCount; i++) {
+      const hNorm = 0.07 + (i / this.miniStarCount) * 0.85;
+      const theta = i * 2.3999632 + 2.1;
+      const r = getSculptedTreeRadius(hNorm, theta) + 0.18;
+      this.miniStarData.push({
+        treePos: new THREE.Vector3(Math.cos(theta) * r, hNorm * TREE_HEIGHT + 0.36, Math.sin(theta) * r),
+        galPos: sampleGalaxyPosition(Math.random(), Math.random(), Math.random()),
+        hNorm,
+        scale: 0.72 + Math.random() * 0.55,
+        phase: Math.random() * Math.PI * 2
+      });
+    }
+    this.scene.add(this.miniStarMesh);
+
+    // 3) 36 Faceted Crystal Teardrop / Icicle Pendants hanging beneath branch tips
+    this.icicleCount = 36;
+    const icicleGeo = new THREE.OctahedronGeometry(0.11, 0);
+    icicleGeo.scale(0.82, 2.35, 0.82);
+    this.icicleMat = new THREE.MeshStandardMaterial({
+      color: 0xdff6ff,
+      emissive: 0x3b8ec4,
+      emissiveIntensity: 0.65,
+      metalness: 0.90,
+      roughness: 0.06
+    });
+    this.icicleMesh = new THREE.InstancedMesh(icicleGeo, this.icicleMat, this.icicleCount);
+    this.icicleData = [];
+
+    for (let i = 0; i < this.icicleCount; i++) {
+      const hNorm = 0.06 + (i / this.icicleCount) * 0.82;
+      const theta = i * 2.3999632 + 3.9;
+      const r = getSculptedTreeRadius(hNorm, theta) + 0.14;
+      this.icicleData.push({
+        treePos: new THREE.Vector3(Math.cos(theta) * r, hNorm * TREE_HEIGHT + 0.14, Math.sin(theta) * r),
+        galPos: sampleGalaxyPosition(Math.random(), Math.random(), Math.random()),
+        hNorm,
+        scale: 0.75 + Math.random() * 0.55,
+        phase: Math.random() * Math.PI * 2
+      });
+    }
+    this.scene.add(this.icicleMesh);
   }
 
   _applyOrnamentColors(hexArray) {
@@ -1116,6 +1299,17 @@ export class CelestialChristmasTree {
     this.coreLight.color.lerp(t.goldWarm, k);
     this.starRingMat.color.lerp(t.ribbonColor, k);
     this.starFlare.material.color.lerp(t.starColor, k);
+    if (this.snowflakeMat) {
+      this.snowflakeMat.color.lerp(t.ribbonColor, k);
+    }
+    if (this.miniStarMat) {
+      this.miniStarMat.color.lerp(t.goldPrimary, k);
+      this.miniStarMat.emissive.lerp(t.goldWarm, k);
+    }
+    if (this.icicleMat) {
+      this.icicleMat.color.lerp(t.accentGem, k);
+      this.icicleMat.emissive.lerp(t.foliageBright, k);
+    }
   }
 
   _updateOrnaments(time, morph) {
@@ -1159,6 +1353,66 @@ export class CelestialChristmasTree {
 
     updateSet(this.baubleMesh, this.baubleData, false, baubleVis);
     updateSet(this.crystalMesh, this.crystalData, true, crystalScaleMult);
+  }
+
+  _updateFrostCharms(time, morph, energy) {
+    const dummy = this._dummy;
+    const pulse = 1.0 + energy * 0.22;
+
+    const updateCharm = (mesh, dataArr, mode) => {
+      if (!mesh) return;
+      mesh.visible = this.buildProgress > 0.1;
+      if (!mesh.visible) return;
+      for (let i = 0; i < dataArr.length; i++) {
+        const d = dataArr[i];
+        const buildMask = THREE.MathUtils.smoothstep(this.buildProgress, d.hNorm * 0.78, d.hNorm * 0.78 + 0.18);
+        const pos = dummy.position;
+        pos.lerpVectors(d.treePos, d.galPos, morph);
+
+        if (morph > 0.01) {
+          const orb = time * 0.20 * morph;
+          const x = pos.x * Math.cos(orb) - pos.z * Math.sin(orb);
+          const z = pos.x * Math.sin(orb) + pos.z * Math.cos(orb);
+          pos.x = x;
+          pos.z = z;
+        }
+
+        // Gentle breeze sway & music-reactive shimmer
+        pos.y += Math.sin(time * 1.5 + d.phase) * (0.055 + morph * 0.2);
+
+        if (mode === 'flake') {
+          dummy.rotation.set(
+            Math.sin(time * 0.9 + d.phase) * 0.18,
+            time * d.rotSpeed + d.phase,
+            Math.cos(time * 0.8 + d.phase) * 0.22
+          );
+        } else if (mode === 'star') {
+          dummy.rotation.set(
+            Math.sin(time * 1.1 + d.phase) * 0.15,
+            time * 0.95 + d.phase,
+            Math.sin(time * 1.4 + d.phase) * 0.12
+          );
+        } else {
+          // Icicle teardrop sways like a hanging crystal pendulum
+          dummy.rotation.set(
+            Math.sin(time * 1.3 + d.phase) * 0.14,
+            time * 0.75 + d.phase,
+            Math.cos(time * 1.1 + d.phase) * 0.14
+          );
+        }
+
+        const twinkleScale = 0.92 + 0.14 * Math.sin(time * 2.8 + d.phase);
+        const s = d.scale * buildMask * twinkleScale * pulse * (1.0 - morph * 0.15);
+        dummy.scale.setScalar(Math.max(0.0001, s));
+        dummy.updateMatrix();
+        mesh.setMatrixAt(i, dummy.matrix);
+      }
+      mesh.instanceMatrix.needsUpdate = true;
+    };
+
+    updateCharm(this.snowflakeMesh, this.snowflakeData, 'flake');
+    updateCharm(this.miniStarMesh, this.miniStarData, 'star');
+    updateCharm(this.icicleMesh, this.icicleData, 'icicle');
   }
 
   _updateDynamicFX(dt) {
@@ -1342,6 +1596,7 @@ export class CelestialChristmasTree {
     this.giftGroup.visible = giftScale > 0.02;
 
     this._updateOrnaments(this.elapsed, this.morphCurrent);
+    this._updateFrostCharms(this.elapsed, this.morphCurrent, energy);
     this._updateDynamicFX(dt);
 
     this.controls.update();
