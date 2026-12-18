@@ -246,6 +246,7 @@ export class CelestialChristmasTree {
     // Dynamic FX collections
     this.wishComets = [];
     this.bursts = [];
+    this.flareTex = createStarFlareTexture();
 
     this._initRenderer();
     this._initScene();
@@ -869,7 +870,7 @@ export class CelestialChristmasTree {
     this.starRing2.rotation.x = Math.PI / 2;
     this.starGroup.add(this.starRing1, this.starRing2);
 
-    const flareTex = createStarFlareTexture();
+    const flareTex = this.flareTex;
     const flareMat = new THREE.SpriteMaterial({
       map: flareTex,
       color: 0xeaf6ff,
@@ -1122,13 +1123,34 @@ export class CelestialChristmasTree {
     });
 
     dom.addEventListener('dblclick', () => {
-      this.triggerShockwave();
-      this._spawnFireworkBurst(new THREE.Vector3(0, TREE_HEIGHT + 0.78, 0));
-      this.audio.playChimeBurst();
+      this.launchFireworkShow();
     });
   }
 
   // Public API
+  launchFireworkShow() {
+    this.triggerShockwave();
+    this.audio.playChimeBurst();
+
+    const palette = [
+      this.activeColors.goldPrimary.clone(),
+      this.activeColors.accentGem.clone(),
+      this.activeColors.goldWarm.clone(),
+      new THREE.Color('#fff5db')
+    ];
+
+    const shells = [
+      { delay: 0, pos: new THREE.Vector3((Math.random() - 0.5) * 6, TREE_HEIGHT + 1.2 + Math.random() * 1.8, (Math.random() - 0.5) * 4) },
+      { delay: 240, pos: new THREE.Vector3(-4.5 - Math.random() * 4.5, 10.5 + Math.random() * 4.5, -2.5 + (Math.random() - 0.5) * 5) },
+      { delay: 480, pos: new THREE.Vector3(4.5 + Math.random() * 4.5, 10.5 + Math.random() * 4.5, -2.5 + (Math.random() - 0.5) * 5) }
+    ];
+
+    shells.forEach((shell, idx) => {
+      setTimeout(() => {
+        this._spawnFireworkBurst(shell.pos, palette[idx % palette.length]);
+      }, shell.delay);
+    });
+  }
   playIntroSequence() {
     this.morphTarget = 0;
     this.introActive = true;
@@ -1221,8 +1243,8 @@ export class CelestialChristmasTree {
     });
   }
 
-  _spawnFireworkBurst(origin) {
-    const count = 160;
+  _spawnFireworkBurst(origin, customColor) {
+    const count = 200;
     const positions = new Float32Array(count * 3);
     const velocities = [];
     for (let i = 0; i < count; i++) {
@@ -1234,10 +1256,11 @@ export class CelestialChristmasTree {
       const v = Math.random();
       const theta = u * 2.0 * Math.PI;
       const phi = Math.acos(2.0 * v - 1.0);
-      const speed = 2.6 + Math.random() * 5.2;
+      // Outer shell + inner sparkling ring for authentic peony firework shape
+      const speed = (i < 150 ? 3.8 + Math.random() * 4.4 : 1.4 + Math.random() * 2.2);
       velocities.push(new THREE.Vector3(
         Math.sin(phi) * Math.cos(theta) * speed,
-        Math.cos(phi) * speed + 1.1,
+        Math.cos(phi) * speed + 1.3,
         Math.sin(phi) * Math.sin(theta) * speed
       ));
     }
@@ -1245,8 +1268,9 @@ export class CelestialChristmasTree {
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
     const mat = new THREE.PointsMaterial({
-      color: this.activeColors.goldPrimary.clone(),
-      size: 0.24,
+      color: customColor ? customColor.clone() : this.activeColors.goldPrimary.clone(),
+      map: this.flareTex,
+      size: 0.72,
       transparent: true,
       opacity: 1.0,
       blending: THREE.AdditiveBlending,

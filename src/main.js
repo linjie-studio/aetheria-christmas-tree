@@ -1,5 +1,5 @@
 import { CelestialAudioEngine } from './audio.js?v=12';
-import { CelestialChristmasTree } from './treeScene.js?v=13';
+import { CelestialChristmasTree } from './treeScene.js?v=14';
 
 const container = document.getElementById('canvas-container');
 const loader = document.getElementById('loader');
@@ -145,11 +145,10 @@ function handleMorphToggle() {
 }
 btnMorph.addEventListener('click', handleMorphToggle);
 
-// Shockwave pulse button
+// Fireworks show button
 const btnPulse = document.getElementById('btn-pulse');
 btnPulse.addEventListener('click', () => {
-  tree.triggerShockwave();
-  audio.playChimeBurst();
+  tree.launchFireworkShow();
 });
 
 // Music box toggle
@@ -349,7 +348,7 @@ if (btnCopyWishLink) {
       ? [...savedWishes.slice(-4), draft]
       : savedWishes.slice(-5);
     const url = new URL(window.location.origin + window.location.pathname);
-    url.searchParams.set('v', '13');
+    url.searchParams.set('v', '14');
     if (toName && toName !== '闪亮的你') {
       url.searchParams.set('to', toName);
     }
@@ -427,6 +426,8 @@ window.addEventListener('keydown', (e) => {
     startFullIntro();
   } else if (e.key === 'p' || e.key === 'P') {
     togglePoeticOverlay();
+  } else if (e.key === 'f' || e.key === 'F') {
+    tree.launchFireworkShow();
   } else if (e.key === 's' || e.key === 'S') {
     btnSnapshot.click();
   } else if (e.key === '1') {
