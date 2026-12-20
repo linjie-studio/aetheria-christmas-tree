@@ -1140,10 +1140,12 @@ export class CelestialChristmasTree {
       new THREE.Color('#fff5db')
     ];
 
+    const isPortrait = window.innerWidth < window.innerHeight;
+    const wideX = isPortrait ? 4.8 : 9.2;
     const shells = [
-      { delay: 0, pos: new THREE.Vector3(-4.6 - Math.random() * 2.2, 10.6 + Math.random() * 2.2, -1.5 + (Math.random() - 0.5) * 3) },
-      { delay: 260, pos: new THREE.Vector3(4.6 + Math.random() * 2.2, 11.0 + Math.random() * 2.2, -1.5 + (Math.random() - 0.5) * 3) },
-      { delay: 520, pos: new THREE.Vector3((Math.random() - 0.5) * 3.5, 13.0 + Math.random() * 1.4, -2.0) }
+      { delay: 0, pos: new THREE.Vector3(-(wideX + Math.random() * 2.2), 12.2 + Math.random() * 2.2, -2.2 + (Math.random() - 0.5) * 2.5) },
+      { delay: 250, pos: new THREE.Vector3(wideX + Math.random() * 2.2, 12.6 + Math.random() * 2.2, -2.2 + (Math.random() - 0.5) * 2.5) },
+      { delay: 500, pos: new THREE.Vector3((Math.random() > 0.5 ? 1 : -1) * (wideX * 0.68), 14.0 + Math.random() * 1.4, -3.0) }
     ];
 
     shells.forEach((shell, idx) => {
@@ -1152,39 +1154,44 @@ export class CelestialChristmasTree {
       }, shell.delay);
     });
 
-    // Summon "圣诞快乐" 3D particle text right in the hero view
+    // Summon split calligraphy particle text: "圣诞" on left, "快乐" on right of the tree
     if (this.textBursts.length === 0) {
-      this.spawnTextParticleEffect('圣诞快乐');
+      this.spawnTextParticleEffect('圣诞', '快乐');
     }
   }
 
-  spawnTextParticleEffect(text = '圣诞快乐') {
+  spawnTextParticleEffect(leftText = '圣诞', rightText = '快乐') {
     const canvas = document.createElement('canvas');
-    canvas.width = 768;
-    canvas.height = 240;
+    canvas.width = 1024;
+    canvas.height = 260;
     const ctx = canvas.getContext('2d');
     ctx.clearRect(0, 0, canvas.width, canvas.height);
 
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.font = '700 132px "Noto Serif SC", "Songti SC", "PingFang SC", sans-serif';
+    // Flowing Chinese brush calligraphy font (Ma Shan Zheng -> Kaiti SC fallback)
+    ctx.font = '400 156px "Ma Shan Zheng", "Kaiti SC", "STKaiti", "Noto Serif SC", serif';
     ctx.fillStyle = '#ffffff';
-    ctx.fillText(text, canvas.width / 2, canvas.height / 2);
+
+    const isPortrait = window.innerWidth < window.innerHeight;
+    // Leave generous central gap for the Christmas tree silhouette!
+    const spreadPx = isPortrait ? 310 : 345;
+    ctx.fillText(leftText, canvas.width / 2 - spreadPx, canvas.height / 2 + 6);
+    ctx.fillText(rightText, canvas.width / 2 + spreadPx, canvas.height / 2 + 6);
 
     const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
     const targets = [];
-    const step = 4;
-    const isPortrait = window.innerWidth < window.innerHeight;
-    const scale = isPortrait ? 0.0096 : 0.0118;
+    const step = 3; // High-density sampling so every brush stroke looks crisp & graceful
+    const scale = isPortrait ? 0.0112 : 0.0175;
 
     for (let y = 0; y < canvas.height; y += step) {
       for (let x = 0; x < canvas.width; x += step) {
         const alpha = imgData[(y * canvas.width + x) * 4 + 3];
-        if (alpha > 130) {
+        if (alpha > 120) {
           targets.push(new THREE.Vector3(
             (x - canvas.width / 2) * scale,
             (canvas.height / 2 - y) * scale,
-            (Math.random() - 0.5) * 0.22
+            (Math.random() - 0.5) * 0.18
           ));
         }
       }
@@ -1699,9 +1706,9 @@ export class CelestialChristmasTree {
         continue;
       }
 
-      // Position floating cleanly in the open starry sky ABOVE the star topper (zero tree overlap!)
-      tb.points.position.set(Math.sin(camAngle) * 1.6, TREE_HEIGHT + 2.45, Math.cos(camAngle) * 1.6);
-      tb.points.lookAt(this.camera.position.x, TREE_HEIGHT + 1.8, this.camera.position.z);
+      // Position symmetrically flanking the upper-middle Christmas tree ("圣诞" left, "快乐" right)
+      tb.points.position.set(Math.sin(camAngle) * 1.8, 10.4, Math.cos(camAngle) * 1.8);
+      tb.points.lookAt(this.camera.position.x, 10.0, this.camera.position.z);
 
       const posAttr = tb.points.geometry.attributes.position;
       const arr = posAttr.array;
@@ -1757,9 +1764,11 @@ export class CelestialChristmasTree {
       if (this.introTime > 5.15 && !this.introApexFired) {
         this.introApexFired = true;
         this.triggerShockwave();
-        this._spawnFireworkBurst(new THREE.Vector3(0, TREE_HEIGHT + 1.2, 0), this.activeColors.goldPrimary);
-        this._spawnFireworkBurst(new THREE.Vector3(6.5, 12.2, -4.5), this.activeColors.accentGem);
-        this.spawnTextParticleEffect('圣诞快乐');
+        const isPortrait = window.innerWidth < window.innerHeight;
+        const wx = isPortrait ? 4.8 : 9.2;
+        this._spawnFireworkBurst(new THREE.Vector3(-wx, 12.6, -2.5), this.activeColors.goldPrimary);
+        this._spawnFireworkBurst(new THREE.Vector3(wx, 13.0, -2.5), this.activeColors.accentGem);
+        this.spawnTextParticleEffect('圣诞', '快乐');
       }
 
       if (this.introTime > 5.6) {
