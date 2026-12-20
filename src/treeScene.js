@@ -1141,11 +1141,12 @@ export class CelestialChristmasTree {
     ];
 
     const isPortrait = window.innerWidth < window.innerHeight;
-    const wideX = isPortrait ? 4.8 : 9.2;
+    const wideX = isPortrait ? 4.8 : 9.4;
     const shells = [
-      { delay: 0, pos: new THREE.Vector3(-(wideX + Math.random() * 2.2), 12.2 + Math.random() * 2.2, -2.2 + (Math.random() - 0.5) * 2.5) },
-      { delay: 250, pos: new THREE.Vector3(wideX + Math.random() * 2.2, 12.6 + Math.random() * 2.2, -2.2 + (Math.random() - 0.5) * 2.5) },
-      { delay: 500, pos: new THREE.Vector3((Math.random() > 0.5 ? 1 : -1) * (wideX * 0.68), 14.0 + Math.random() * 1.4, -3.0) }
+      { delay: 0, pos: new THREE.Vector3(-(wideX + Math.random() * 1.8), 12.2 + Math.random() * 1.8, -2.2) },
+      { delay: 200, pos: new THREE.Vector3(wideX + Math.random() * 1.8, 11.8 + Math.random() * 1.6, -2.2) },
+      { delay: 420, pos: new THREE.Vector3(wideX * 0.78 + Math.random() * 1.4, 14.3 + Math.random() * 1.1, -2.8) },
+      { delay: 640, pos: new THREE.Vector3(-(wideX * 0.68 + Math.random() * 1.2), 14.0 + Math.random() * 1.0, -2.8) }
     ];
 
     shells.forEach((shell, idx) => {
@@ -1169,14 +1170,18 @@ export class CelestialChristmasTree {
 
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    // Slender, airy Chinese calligraphy (Long Cang -> ultra-light Songti fallback)
+    // Slender, airy Chinese calligraphy with graceful ~10° italic slant
     ctx.font = '300 132px "Long Cang", "Noto Serif SC", "Songti SC", serif';
     ctx.fillStyle = '#ffffff';
 
     const isPortrait = window.innerWidth < window.innerHeight;
     const spreadPx = isPortrait ? 310 : 345;
-    ctx.fillText(leftText, canvas.width / 2 - spreadPx, canvas.height / 2 + 6);
-    ctx.fillText(rightText, canvas.width / 2 + spreadPx, canvas.height / 2 + 6);
+    ctx.save();
+    ctx.translate(canvas.width / 2, canvas.height / 2 + 6);
+    ctx.transform(1, 0, -0.18, 1, 0, 0);
+    ctx.fillText(leftText, -spreadPx, 0);
+    ctx.fillText(rightText, spreadPx, 0);
+    ctx.restore();
 
     const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
     const targets = [];
@@ -1225,12 +1230,13 @@ export class CelestialChristmasTree {
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
 
+    const themeTextColor = this.activeColors.ribbonColor.clone().lerp(this.activeColors.goldPrimary, 0.35);
     const mat = new THREE.ShaderMaterial({
       transparent: true,
       depthWrite: false,
       blending: THREE.AdditiveBlending,
       uniforms: {
-        uColor: { value: new THREE.Color('#fff2bf') },
+        uColor: { value: themeTextColor },
         uOpacity: { value: 0.0 },
         uPixelRatio: { value: this.pixelRatio }
       },
@@ -1705,6 +1711,10 @@ export class CelestialChristmasTree {
         continue;
       }
 
+      // Sync floating text color smoothly with active theme
+      const liveTextCol = this.activeColors.ribbonColor.clone().lerp(this.activeColors.goldPrimary, 0.35);
+      tb.points.material.uniforms.uColor.value.lerp(liveTextCol, Math.min(1, dt * 4.0));
+
       // Position symmetrically flanking the upper-middle Christmas tree ("圣诞" left, "快乐" right)
       tb.points.position.set(Math.sin(camAngle) * 1.8, 10.4, Math.cos(camAngle) * 1.8);
       tb.points.lookAt(this.camera.position.x, 10.0, this.camera.position.z);
@@ -1764,9 +1774,12 @@ export class CelestialChristmasTree {
         this.introApexFired = true;
         this.triggerShockwave();
         const isPortrait = window.innerWidth < window.innerHeight;
-        const wx = isPortrait ? 4.8 : 9.2;
+        const wx = isPortrait ? 4.8 : 9.4;
         this._spawnFireworkBurst(new THREE.Vector3(-wx, 12.6, -2.5), this.activeColors.goldPrimary);
-        this._spawnFireworkBurst(new THREE.Vector3(wx, 13.0, -2.5), this.activeColors.accentGem);
+        this._spawnFireworkBurst(new THREE.Vector3(wx, 12.0, -2.5), this.activeColors.accentGem);
+        setTimeout(() => {
+          this._spawnFireworkBurst(new THREE.Vector3(wx * 0.78, 14.5, -2.8), this.activeColors.goldWarm);
+        }, 280);
         this.spawnTextParticleEffect('圣诞', '快乐');
       }
 
