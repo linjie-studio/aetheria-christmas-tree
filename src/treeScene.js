@@ -1141,9 +1141,9 @@ export class CelestialChristmasTree {
     ];
 
     const shells = [
-      { delay: 0, pos: new THREE.Vector3((Math.random() - 0.5) * 6, TREE_HEIGHT + 1.2 + Math.random() * 1.8, (Math.random() - 0.5) * 4) },
-      { delay: 240, pos: new THREE.Vector3(-4.5 - Math.random() * 4.5, 10.5 + Math.random() * 4.5, -2.5 + (Math.random() - 0.5) * 5) },
-      { delay: 480, pos: new THREE.Vector3(4.5 + Math.random() * 4.5, 10.5 + Math.random() * 4.5, -2.5 + (Math.random() - 0.5) * 5) }
+      { delay: 0, pos: new THREE.Vector3(-4.6 - Math.random() * 2.2, 10.6 + Math.random() * 2.2, -1.5 + (Math.random() - 0.5) * 3) },
+      { delay: 260, pos: new THREE.Vector3(4.6 + Math.random() * 2.2, 11.0 + Math.random() * 2.2, -1.5 + (Math.random() - 0.5) * 3) },
+      { delay: 520, pos: new THREE.Vector3((Math.random() - 0.5) * 3.5, 13.0 + Math.random() * 1.4, -2.0) }
     ];
 
     shells.forEach((shell, idx) => {
@@ -1152,7 +1152,7 @@ export class CelestialChristmasTree {
       }, shell.delay);
     });
 
-    // Summon "圣诞快乐" 3D particle text in the night sky (avoid stacking if one is already active)
+    // Summon "圣诞快乐" 3D particle text right in the hero view
     if (this.textBursts.length === 0) {
       this.spawnTextParticleEffect('圣诞快乐');
     }
@@ -1167,24 +1167,24 @@ export class CelestialChristmasTree {
 
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.font = '700 132px "Noto Serif SC", "Songti SC", "PingFang SC", serif';
+    ctx.font = '700 132px "Noto Serif SC", "Songti SC", "PingFang SC", sans-serif';
     ctx.fillStyle = '#ffffff';
     ctx.fillText(text, canvas.width / 2, canvas.height / 2);
 
     const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
     const targets = [];
-    const step = 4; // Dense, crisp legibility (~1800-2400 particles)
-    const scaleX = 0.022;
-    const scaleY = 0.022;
+    const step = 4;
+    const isPortrait = window.innerWidth < window.innerHeight;
+    const scale = isPortrait ? 0.0135 : 0.0165;
 
     for (let y = 0; y < canvas.height; y += step) {
       for (let x = 0; x < canvas.width; x += step) {
         const alpha = imgData[(y * canvas.width + x) * 4 + 3];
-        if (alpha > 140) {
+        if (alpha > 130) {
           targets.push(new THREE.Vector3(
-            (x - canvas.width / 2) * scaleX,
-            (canvas.height / 2 - y) * scaleY,
-            (Math.random() - 0.5) * 0.28
+            (x - canvas.width / 2) * scale,
+            (canvas.height / 2 - y) * scale,
+            (Math.random() - 0.5) * 0.22
           ));
         }
       }
@@ -1198,40 +1198,60 @@ export class CelestialChristmasTree {
     const disperseVels = [];
 
     for (let i = 0; i < count; i++) {
-      // Swirl inward from scattered stardust around the text plane
       const a = Math.random() * Math.PI * 2;
-      const r = 4.5 + Math.random() * 8.5;
+      const r = 3.5 + Math.random() * 6.5;
       const sx = Math.cos(a) * r;
-      const sy = Math.sin(a) * r * 0.65;
-      const sz = (Math.random() - 0.5) * 5.0;
+      const sy = Math.sin(a) * r * 0.6;
+      const sz = (Math.random() - 0.5) * 3.5;
       starts.push(new THREE.Vector3(sx, sy, sz));
       positions[i * 3] = sx;
       positions[i * 3 + 1] = sy;
       positions[i * 3 + 2] = sz;
 
-      // Gentle upward/outward stardust breeze velocity for disperse phase
       const outDir = targets[i].clone().normalize();
       disperseVels.push(new THREE.Vector3(
-        outDir.x * (1.2 + Math.random() * 2.4) + (Math.random() - 0.5) * 1.4,
-        0.9 + Math.random() * 2.2,
-        (Math.random() - 0.5) * 2.6
+        outDir.x * (1.2 + Math.random() * 2.4) + (Math.random() - 0.5) * 1.2,
+        0.8 + Math.random() * 2.1,
+        (Math.random() - 0.5) * 2.4
       ));
     }
 
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
 
-    const mat = new THREE.PointsMaterial({
-      color: this.activeColors.goldPrimary.clone().lerp(new THREE.Color('#fff9e6'), 0.45),
-      map: this.flareTex,
-      size: 0.42,
+    const mat = new THREE.ShaderMaterial({
       transparent: true,
-      opacity: 0.0,
+      depthWrite: false,
       blending: THREE.AdditiveBlending,
-      depthWrite: false
+      uniforms: {
+        uColor: { value: new THREE.Color('#fff2bf') },
+        uOpacity: { value: 0.0 },
+        uPixelRatio: { value: this.pixelRatio }
+      },
+      vertexShader: `
+        uniform float uPixelRatio;
+        void main() {
+          vec4 mv = modelViewMatrix * vec4(position, 1.0);
+          gl_Position = projectionMatrix * mv;
+          gl_PointSize = clamp(2.4 * uPixelRatio * (55.0 / max(1.0, -mv.z)), 2.2, 8.5);
+        }
+      `,
+      fragmentShader: `
+        uniform vec3 uColor;
+        uniform float uOpacity;
+        void main() {
+          vec2 uv = gl_PointCoord - vec2(0.5);
+          float d = length(uv);
+          if (d > 0.5) discard;
+          float core = exp(-d * 8.5);
+          vec3 col = mix(uColor, vec3(1.0), core * 0.65);
+          gl_FragColor = vec4(col, (core + smoothstep(0.5, 0.0, d) * 0.45) * uOpacity);
+        }
+      `
     });
 
     const points = new THREE.Points(geo, mat);
+    points.renderOrder = 10;
     this.scene.add(points);
 
     this.textBursts.push({
@@ -1240,9 +1260,9 @@ export class CelestialChristmasTree {
       targets,
       disperseVels,
       age: 0,
-      formDur: 1.35,
-      holdDur: 3.1,
-      disperseDur: 2.35
+      formDur: 1.25,
+      holdDur: 3.4,
+      disperseDur: 2.2
     });
   }
   playIntroSequence() {
@@ -1338,44 +1358,97 @@ export class CelestialChristmasTree {
   }
 
   _spawnFireworkBurst(origin, customColor) {
-    const count = 340;
-    const positions = new Float32Array(count * 3);
+    // True 3D Chrysanthemum Trailing Particle Firework:
+    // 140 radial spark rays x 7 fading trail particles per ray = 980 crisp glittering sparks!
+    const RAYS = 140;
+    const TRAIL = 7;
+    const total = RAYS * TRAIL;
+    const positions = new Float32Array(total * 3);
+    const trailRatios = new Float32Array(total);
+    const heads = [];
     const velocities = [];
-    for (let i = 0; i < count; i++) {
-      positions[i * 3] = origin.x;
-      positions[i * 3 + 1] = origin.y;
-      positions[i * 3 + 2] = origin.z;
+    const history = [];
 
-      const u = Math.random();
-      const v = Math.random();
-      const theta = u * 2.0 * Math.PI;
-      const phi = Math.acos(2.0 * v - 1.0);
-      // Giant double-ring peony firework blossom (wide outer shell + bright inner crown)
-      const speed = i < 240 ? 6.8 + Math.random() * 6.8 : 2.8 + Math.random() * 3.4;
+    for (let r = 0; r < RAYS; r++) {
+      // Uniform Fibonacci sphere distribution for authentic round peony/chrysanthemum firework shape
+      const phi = Math.acos(1 - 2 * ((r + 0.5) / RAYS));
+      const theta = Math.PI * (1 + Math.sqrt(5)) * r + (Math.random() - 0.5) * 0.14;
+      const isInner = r % 5 === 0;
+      const speed = (isInner ? 4.2 + Math.random() * 1.6 : 8.2 + Math.random() * 2.8);
+
+      heads.push(origin.clone());
       velocities.push(new THREE.Vector3(
         Math.sin(phi) * Math.cos(theta) * speed,
-        Math.cos(phi) * speed + 1.8,
+        Math.cos(phi) * speed + 1.4,
         Math.sin(phi) * Math.sin(theta) * speed
       ));
+
+      const rayHist = [];
+      for (let t = 0; t < TRAIL; t++) {
+        rayHist.push(origin.clone());
+        const idx = r * TRAIL + t;
+        positions[idx * 3] = origin.x;
+        positions[idx * 3 + 1] = origin.y;
+        positions[idx * 3 + 2] = origin.z;
+        trailRatios[idx] = t / (TRAIL - 1); // 0 = bright head, 1 = faint tail
+      }
+      history.push(rayHist);
     }
 
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
-    const mat = new THREE.PointsMaterial({
-      color: customColor ? customColor.clone() : this.activeColors.goldPrimary.clone(),
-      map: this.flareTex,
-      size: 1.15,
+    geo.setAttribute('aTrail', new THREE.BufferAttribute(trailRatios, 1));
+
+    const baseCol = customColor ? customColor.clone() : this.activeColors.goldPrimary.clone();
+    const mat = new THREE.ShaderMaterial({
       transparent: true,
-      opacity: 1.0,
+      depthWrite: false,
       blending: THREE.AdditiveBlending,
-      depthWrite: false
+      uniforms: {
+        uColor: { value: baseCol },
+        uLife: { value: 1.0 },
+        uPixelRatio: { value: this.pixelRatio }
+      },
+      vertexShader: `
+        uniform float uPixelRatio;
+        uniform float uLife;
+        attribute float aTrail;
+        varying float vTrail;
+        void main() {
+          vTrail = aTrail;
+          vec4 mv = modelViewMatrix * vec4(position, 1.0);
+          gl_Position = projectionMatrix * mv;
+          float headScale = mix(3.4, 1.1, aTrail) * (0.45 + 0.55 * uLife);
+          gl_PointSize = clamp(headScale * uPixelRatio * (52.0 / max(1.0, -mv.z)), 1.2, 12.0);
+        }
+      `,
+      fragmentShader: `
+        uniform vec3 uColor;
+        uniform float uLife;
+        varying float vTrail;
+        void main() {
+          vec2 uv = gl_PointCoord - vec2(0.5);
+          float d = length(uv);
+          if (d > 0.5) discard;
+          float dotGlow = exp(-d * 9.0);
+          float tailFade = pow(1.0 - vTrail, 1.7);
+          vec3 col = mix(uColor, vec3(1.0, 0.98, 0.92), dotGlow * (1.0 - vTrail) * 0.75);
+          float alpha = (dotGlow + smoothstep(0.5, 0.0, d) * 0.35) * tailFade * clamp(uLife * 1.35, 0.0, 1.0);
+          gl_FragColor = vec4(col, alpha);
+        }
+      `
     });
+
     const points = new THREE.Points(geo, mat);
     this.scene.add(points);
 
     this.bursts.push({
       points,
+      heads,
       velocities,
+      history,
+      rays: RAYS,
+      trail: TRAIL,
       life: 1.0
     });
   }
@@ -1579,7 +1652,7 @@ export class CelestialChristmasTree {
 
     for (let i = this.bursts.length - 1; i >= 0; i--) {
       const b = this.bursts[i];
-      b.life -= dt * 0.46;
+      b.life -= dt * 0.42;
       if (b.life <= 0) {
         this.scene.remove(b.points);
         b.points.geometry.dispose();
@@ -1588,15 +1661,28 @@ export class CelestialChristmasTree {
         continue;
       }
       const posAttr = b.points.geometry.attributes.position;
-      for (let j = 0; j < b.velocities.length; j++) {
-        b.velocities[j].multiplyScalar(0.968);
-        b.velocities[j].y -= 2.2 * dt;
-        posAttr.array[j * 3] += b.velocities[j].x * dt;
-        posAttr.array[j * 3 + 1] += b.velocities[j].y * dt;
-        posAttr.array[j * 3 + 2] += b.velocities[j].z * dt;
+      const arr = posAttr.array;
+      for (let r = 0; r < b.rays; r++) {
+        // Shift trail history backward
+        const rayHist = b.history[r];
+        for (let t = b.trail - 1; t > 0; t--) {
+          rayHist[t].lerp(rayHist[t - 1], 0.55);
+        }
+        // Advance spark head with air drag & gentle gravity arc
+        b.velocities[r].multiplyScalar(0.955);
+        b.velocities[r].y -= 2.9 * dt;
+        b.heads[r].addScaledVector(b.velocities[r], dt);
+        rayHist[0].copy(b.heads[r]);
+
+        for (let t = 0; t < b.trail; t++) {
+          const idx = (r * b.trail + t) * 3;
+          arr[idx] = rayHist[t].x;
+          arr[idx + 1] = rayHist[t].y;
+          arr[idx + 2] = rayHist[t].z;
+        }
       }
       posAttr.needsUpdate = true;
-      b.points.material.opacity = Math.min(1, b.life * 1.25);
+      b.points.material.uniforms.uLife.value = b.life;
     }
 
     // "圣诞快乐" 3D Particle Text: Gather -> Shimmer Hold -> Disperse into Stardust
@@ -1613,9 +1699,9 @@ export class CelestialChristmasTree {
         continue;
       }
 
-      // Position floating gracefully above the tree facing the camera
-      tb.points.position.set(Math.sin(camAngle) * 2.2, TREE_HEIGHT + 3.1, Math.cos(camAngle) * 2.2);
-      tb.points.lookAt(this.camera.position.x, TREE_HEIGHT + 2.6, this.camera.position.z);
+      // Position floating clearly in front of the upper-middle tree inside viewport
+      tb.points.position.set(Math.sin(camAngle) * 6.8, 8.8, Math.cos(camAngle) * 6.8);
+      tb.points.lookAt(this.camera.position.x, 8.5, this.camera.position.z);
 
       const posAttr = tb.points.geometry.attributes.position;
       const arr = posAttr.array;
@@ -1623,7 +1709,7 @@ export class CelestialChristmasTree {
       if (tb.age < tb.formDur) {
         const t = tb.age / tb.formDur;
         const ease = 1 - Math.pow(1 - t, 3);
-        tb.points.material.opacity = Math.min(0.96, t * 1.35);
+        tb.points.material.uniforms.uOpacity.value = Math.min(0.98, t * 1.4);
         for (let j = 0; j < tb.targets.length; j++) {
           const s = tb.starts[j];
           const tgt = tb.targets[j];
@@ -1632,17 +1718,17 @@ export class CelestialChristmasTree {
           arr[j * 3 + 2] = s.z + (tgt.z - s.z) * ease;
         }
       } else if (tb.age < tb.formDur + tb.holdDur) {
-        tb.points.material.opacity = 0.92 + 0.08 * Math.sin(this.elapsed * 5.0);
+        tb.points.material.uniforms.uOpacity.value = 0.94 + 0.06 * Math.sin(this.elapsed * 5.0);
         for (let j = 0; j < tb.targets.length; j++) {
           const tgt = tb.targets[j];
-          arr[j * 3] = tgt.x + Math.sin(this.elapsed * 2.6 + j * 0.3) * 0.025;
-          arr[j * 3 + 1] = tgt.y + Math.cos(this.elapsed * 2.2 + j * 0.5) * 0.025;
+          arr[j * 3] = tgt.x + Math.sin(this.elapsed * 2.6 + j * 0.3) * 0.02;
+          arr[j * 3 + 1] = tgt.y + Math.cos(this.elapsed * 2.2 + j * 0.5) * 0.02;
           arr[j * 3 + 2] = tgt.z;
         }
       } else {
         const dAge = tb.age - (tb.formDur + tb.holdDur);
         const dtFrac = dAge / tb.disperseDur;
-        tb.points.material.opacity = Math.max(0, (1 - dtFrac) * (1 - dtFrac));
+        tb.points.material.uniforms.uOpacity.value = Math.max(0, (1 - dtFrac) * (1 - dtFrac));
         for (let j = 0; j < tb.targets.length; j++) {
           const v = tb.disperseVels[j];
           arr[j * 3] += v.x * dt;
