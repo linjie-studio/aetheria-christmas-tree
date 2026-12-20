@@ -246,6 +246,7 @@ export class CelestialChristmasTree {
     // Dynamic FX collections
     this.wishComets = [];
     this.bursts = [];
+    this.textBursts = [];
     this.flareTex = createStarFlareTexture();
 
     this._initRenderer();
@@ -1150,6 +1151,99 @@ export class CelestialChristmasTree {
         this._spawnFireworkBurst(shell.pos, palette[idx % palette.length]);
       }, shell.delay);
     });
+
+    // Summon "圣诞快乐" 3D particle text in the night sky (avoid stacking if one is already active)
+    if (this.textBursts.length === 0) {
+      this.spawnTextParticleEffect('圣诞快乐');
+    }
+  }
+
+  spawnTextParticleEffect(text = '圣诞快乐') {
+    const canvas = document.createElement('canvas');
+    canvas.width = 768;
+    canvas.height = 240;
+    const ctx = canvas.getContext('2d');
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.font = '700 132px "Noto Serif SC", "Songti SC", "PingFang SC", serif';
+    ctx.fillStyle = '#ffffff';
+    ctx.fillText(text, canvas.width / 2, canvas.height / 2);
+
+    const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+    const targets = [];
+    const step = 4; // Dense, crisp legibility (~1800-2400 particles)
+    const scaleX = 0.022;
+    const scaleY = 0.022;
+
+    for (let y = 0; y < canvas.height; y += step) {
+      for (let x = 0; x < canvas.width; x += step) {
+        const alpha = imgData[(y * canvas.width + x) * 4 + 3];
+        if (alpha > 140) {
+          targets.push(new THREE.Vector3(
+            (x - canvas.width / 2) * scaleX,
+            (canvas.height / 2 - y) * scaleY,
+            (Math.random() - 0.5) * 0.28
+          ));
+        }
+      }
+    }
+
+    const count = targets.length;
+    if (count === 0) return;
+
+    const positions = new Float32Array(count * 3);
+    const starts = [];
+    const disperseVels = [];
+
+    for (let i = 0; i < count; i++) {
+      // Swirl inward from scattered stardust around the text plane
+      const a = Math.random() * Math.PI * 2;
+      const r = 4.5 + Math.random() * 8.5;
+      const sx = Math.cos(a) * r;
+      const sy = Math.sin(a) * r * 0.65;
+      const sz = (Math.random() - 0.5) * 5.0;
+      starts.push(new THREE.Vector3(sx, sy, sz));
+      positions[i * 3] = sx;
+      positions[i * 3 + 1] = sy;
+      positions[i * 3 + 2] = sz;
+
+      // Gentle upward/outward stardust breeze velocity for disperse phase
+      const outDir = targets[i].clone().normalize();
+      disperseVels.push(new THREE.Vector3(
+        outDir.x * (1.2 + Math.random() * 2.4) + (Math.random() - 0.5) * 1.4,
+        0.9 + Math.random() * 2.2,
+        (Math.random() - 0.5) * 2.6
+      ));
+    }
+
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+
+    const mat = new THREE.PointsMaterial({
+      color: this.activeColors.goldPrimary.clone().lerp(new THREE.Color('#fff9e6'), 0.45),
+      map: this.flareTex,
+      size: 0.42,
+      transparent: true,
+      opacity: 0.0,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false
+    });
+
+    const points = new THREE.Points(geo, mat);
+    this.scene.add(points);
+
+    this.textBursts.push({
+      points,
+      starts,
+      targets,
+      disperseVels,
+      age: 0,
+      formDur: 1.35,
+      holdDur: 3.1,
+      disperseDur: 2.35
+    });
   }
   playIntroSequence() {
     this.morphTarget = 0;
@@ -1244,7 +1338,7 @@ export class CelestialChristmasTree {
   }
 
   _spawnFireworkBurst(origin, customColor) {
-    const count = 200;
+    const count = 340;
     const positions = new Float32Array(count * 3);
     const velocities = [];
     for (let i = 0; i < count; i++) {
@@ -1256,11 +1350,11 @@ export class CelestialChristmasTree {
       const v = Math.random();
       const theta = u * 2.0 * Math.PI;
       const phi = Math.acos(2.0 * v - 1.0);
-      // Outer shell + inner sparkling ring for authentic peony firework shape
-      const speed = (i < 150 ? 3.8 + Math.random() * 4.4 : 1.4 + Math.random() * 2.2);
+      // Giant double-ring peony firework blossom (wide outer shell + bright inner crown)
+      const speed = i < 240 ? 6.8 + Math.random() * 6.8 : 2.8 + Math.random() * 3.4;
       velocities.push(new THREE.Vector3(
         Math.sin(phi) * Math.cos(theta) * speed,
-        Math.cos(phi) * speed + 1.3,
+        Math.cos(phi) * speed + 1.8,
         Math.sin(phi) * Math.sin(theta) * speed
       ));
     }
@@ -1270,7 +1364,7 @@ export class CelestialChristmasTree {
     const mat = new THREE.PointsMaterial({
       color: customColor ? customColor.clone() : this.activeColors.goldPrimary.clone(),
       map: this.flareTex,
-      size: 0.72,
+      size: 1.15,
       transparent: true,
       opacity: 1.0,
       blending: THREE.AdditiveBlending,
@@ -1485,7 +1579,7 @@ export class CelestialChristmasTree {
 
     for (let i = this.bursts.length - 1; i >= 0; i--) {
       const b = this.bursts[i];
-      b.life -= dt * 0.72;
+      b.life -= dt * 0.46;
       if (b.life <= 0) {
         this.scene.remove(b.points);
         b.points.geometry.dispose();
@@ -1495,14 +1589,68 @@ export class CelestialChristmasTree {
       }
       const posAttr = b.points.geometry.attributes.position;
       for (let j = 0; j < b.velocities.length; j++) {
-        b.velocities[j].multiplyScalar(0.975);
-        b.velocities[j].y -= 2.4 * dt;
+        b.velocities[j].multiplyScalar(0.968);
+        b.velocities[j].y -= 2.2 * dt;
         posAttr.array[j * 3] += b.velocities[j].x * dt;
         posAttr.array[j * 3 + 1] += b.velocities[j].y * dt;
         posAttr.array[j * 3 + 2] += b.velocities[j].z * dt;
       }
       posAttr.needsUpdate = true;
-      b.points.material.opacity = b.life;
+      b.points.material.opacity = Math.min(1, b.life * 1.25);
+    }
+
+    // "圣诞快乐" 3D Particle Text: Gather -> Shimmer Hold -> Disperse into Stardust
+    const camAngle = Math.atan2(this.camera.position.x, this.camera.position.z);
+    for (let i = this.textBursts.length - 1; i >= 0; i--) {
+      const tb = this.textBursts[i];
+      tb.age += dt;
+      const totalDur = tb.formDur + tb.holdDur + tb.disperseDur;
+      if (tb.age >= totalDur) {
+        this.scene.remove(tb.points);
+        tb.points.geometry.dispose();
+        tb.points.material.dispose();
+        this.textBursts.splice(i, 1);
+        continue;
+      }
+
+      // Position floating gracefully above the tree facing the camera
+      tb.points.position.set(Math.sin(camAngle) * 2.2, TREE_HEIGHT + 3.1, Math.cos(camAngle) * 2.2);
+      tb.points.lookAt(this.camera.position.x, TREE_HEIGHT + 2.6, this.camera.position.z);
+
+      const posAttr = tb.points.geometry.attributes.position;
+      const arr = posAttr.array;
+
+      if (tb.age < tb.formDur) {
+        const t = tb.age / tb.formDur;
+        const ease = 1 - Math.pow(1 - t, 3);
+        tb.points.material.opacity = Math.min(0.96, t * 1.35);
+        for (let j = 0; j < tb.targets.length; j++) {
+          const s = tb.starts[j];
+          const tgt = tb.targets[j];
+          arr[j * 3] = s.x + (tgt.x - s.x) * ease;
+          arr[j * 3 + 1] = s.y + (tgt.y - s.y) * ease;
+          arr[j * 3 + 2] = s.z + (tgt.z - s.z) * ease;
+        }
+      } else if (tb.age < tb.formDur + tb.holdDur) {
+        tb.points.material.opacity = 0.92 + 0.08 * Math.sin(this.elapsed * 5.0);
+        for (let j = 0; j < tb.targets.length; j++) {
+          const tgt = tb.targets[j];
+          arr[j * 3] = tgt.x + Math.sin(this.elapsed * 2.6 + j * 0.3) * 0.025;
+          arr[j * 3 + 1] = tgt.y + Math.cos(this.elapsed * 2.2 + j * 0.5) * 0.025;
+          arr[j * 3 + 2] = tgt.z;
+        }
+      } else {
+        const dAge = tb.age - (tb.formDur + tb.holdDur);
+        const dtFrac = dAge / tb.disperseDur;
+        tb.points.material.opacity = Math.max(0, (1 - dtFrac) * (1 - dtFrac));
+        for (let j = 0; j < tb.targets.length; j++) {
+          const v = tb.disperseVels[j];
+          arr[j * 3] += v.x * dt;
+          arr[j * 3 + 1] += v.y * dt;
+          arr[j * 3 + 2] += v.z * dt;
+        }
+      }
+      posAttr.needsUpdate = true;
     }
   }
 
@@ -1523,8 +1671,9 @@ export class CelestialChristmasTree {
       if (this.introTime > 5.15 && !this.introApexFired) {
         this.introApexFired = true;
         this.triggerShockwave();
-        this._spawnFireworkBurst(new THREE.Vector3(0, TREE_HEIGHT + 0.78, 0));
-        this._spawnFireworkBurst(new THREE.Vector3(6.5, 11.2, -4.5));
+        this._spawnFireworkBurst(new THREE.Vector3(0, TREE_HEIGHT + 1.2, 0), this.activeColors.goldPrimary);
+        this._spawnFireworkBurst(new THREE.Vector3(6.5, 12.2, -4.5), this.activeColors.accentGem);
+        this.spawnTextParticleEffect('圣诞快乐');
       }
 
       if (this.introTime > 5.6) {
