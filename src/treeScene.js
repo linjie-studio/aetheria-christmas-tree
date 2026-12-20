@@ -4,7 +4,7 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { THEMES, CAMERA_PRESETS } from './themes.js?v=10';
+import { THEMES, CAMERA_PRESETS } from './themes.js?v=17';
 import {
   TREE_VERTEX_SHADER,
   TREE_FRAGMENT_SHADER,
@@ -20,7 +20,7 @@ import {
   SNOW_FRAGMENT_SHADER,
   METEOR_RAIN_VERTEX_SHADER,
   METEOR_RAIN_FRAGMENT_SHADER
-} from './shaders.js';
+} from './shaders.js?v=17';
 
 const TREE_HEIGHT = 13.8;
 const BASE_RADIUS = 5.35;
@@ -1175,7 +1175,7 @@ export class CelestialChristmasTree {
     const targets = [];
     const step = 4;
     const isPortrait = window.innerWidth < window.innerHeight;
-    const scale = isPortrait ? 0.0135 : 0.0165;
+    const scale = isPortrait ? 0.0096 : 0.0118;
 
     for (let y = 0; y < canvas.height; y += step) {
       for (let x = 0; x < canvas.width; x += step) {
@@ -1699,9 +1699,9 @@ export class CelestialChristmasTree {
         continue;
       }
 
-      // Position floating clearly in front of the upper-middle tree inside viewport
-      tb.points.position.set(Math.sin(camAngle) * 6.8, 8.8, Math.cos(camAngle) * 6.8);
-      tb.points.lookAt(this.camera.position.x, 8.5, this.camera.position.z);
+      // Position floating cleanly in the open starry sky ABOVE the star topper (zero tree overlap!)
+      tb.points.position.set(Math.sin(camAngle) * 1.6, TREE_HEIGHT + 2.45, Math.cos(camAngle) * 1.6);
+      tb.points.lookAt(this.camera.position.x, TREE_HEIGHT + 1.8, this.camera.position.z);
 
       const posAttr = tb.points.geometry.attributes.position;
       const arr = posAttr.array;

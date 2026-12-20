@@ -73,8 +73,8 @@ export const THEMES = {
 
 export const CAMERA_PRESETS = {
   orbit: {
-    position: new THREE.Vector3(0, 7.0, 24.0),
-    target: new THREE.Vector3(0, 6.2, 0),
+    position: new THREE.Vector3(0, 7.6, 26.5),
+    target: new THREE.Vector3(0, 7.0, 0),
     autoRotateSpeed: 0.45
   },
   hero: {

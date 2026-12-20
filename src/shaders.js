@@ -351,11 +351,17 @@ export const AURORA_FRAGMENT_SHADER = /* glsl */ `
     }
 
     if (dir.y > 0.02) {
-      vec2 starGrid = floor(dir.xz / (dir.y + 0.35) * 95.0);
+      vec2 starSpace = dir.xz / (dir.y + 0.35) * 90.0;
+      vec2 starGrid = floor(starSpace);
+      vec2 starUv = fract(starSpace) - 0.5;
       float starRand = hash(starGrid);
-      if (starRand > 0.991) {
-        float twinkle = 0.5 + 0.5 * sin(uTime * 3.0 + starRand * 100.0);
-        sky += vec3(0.9, 0.95, 1.0) * twinkle * smoothstep(0.02, 0.25, dir.y) * 0.85;
+      if (starRand > 0.985) {
+        // True circular pinpoint star (never a blocky tilted rhombus)
+        vec2 jitter = vec2(hash(starGrid + 13.7), hash(starGrid + 41.3)) - 0.5;
+        float distToStar = length(starUv - jitter * 0.45);
+        float starDot = smoothstep(0.14, 0.0, distToStar);
+        float twinkle = 0.45 + 0.55 * sin(uTime * (2.2 + fract(starRand * 17.0) * 2.5) + starRand * 100.0);
+        sky += vec3(0.92, 0.96, 1.0) * starDot * twinkle * smoothstep(0.02, 0.22, dir.y) * 0.95;
       }
     }
 
