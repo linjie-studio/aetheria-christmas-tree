@@ -1169,20 +1169,19 @@ export class CelestialChristmasTree {
 
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    // Flowing Chinese brush calligraphy font (Ma Shan Zheng -> Kaiti SC fallback)
-    ctx.font = '400 156px "Ma Shan Zheng", "Kaiti SC", "STKaiti", "Noto Serif SC", serif';
+    // Slender, airy Chinese calligraphy (Long Cang -> ultra-light Songti fallback)
+    ctx.font = '300 132px "Long Cang", "Noto Serif SC", "Songti SC", serif';
     ctx.fillStyle = '#ffffff';
 
     const isPortrait = window.innerWidth < window.innerHeight;
-    // Leave generous central gap for the Christmas tree silhouette!
     const spreadPx = isPortrait ? 310 : 345;
     ctx.fillText(leftText, canvas.width / 2 - spreadPx, canvas.height / 2 + 6);
     ctx.fillText(rightText, canvas.width / 2 + spreadPx, canvas.height / 2 + 6);
 
     const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
     const targets = [];
-    const step = 3; // High-density sampling so every brush stroke looks crisp & graceful
-    const scale = isPortrait ? 0.0112 : 0.0175;
+    const step = 4; // Airy, delicate stardust grain inside slender strokes
+    const scale = isPortrait ? 0.0108 : 0.0165;
 
     for (let y = 0; y < canvas.height; y += step) {
       for (let x = 0; x < canvas.width; x += step) {
@@ -1240,7 +1239,7 @@ export class CelestialChristmasTree {
         void main() {
           vec4 mv = modelViewMatrix * vec4(position, 1.0);
           gl_Position = projectionMatrix * mv;
-          gl_PointSize = clamp(2.4 * uPixelRatio * (55.0 / max(1.0, -mv.z)), 2.2, 8.5);
+          gl_PointSize = clamp(1.55 * uPixelRatio * (46.0 / max(1.0, -mv.z)), 1.5, 4.6);
         }
       `,
       fragmentShader: `
@@ -1250,9 +1249,9 @@ export class CelestialChristmasTree {
           vec2 uv = gl_PointCoord - vec2(0.5);
           float d = length(uv);
           if (d > 0.5) discard;
-          float core = exp(-d * 8.5);
-          vec3 col = mix(uColor, vec3(1.0), core * 0.65);
-          gl_FragColor = vec4(col, (core + smoothstep(0.5, 0.0, d) * 0.45) * uOpacity);
+          float core = exp(-d * 10.5);
+          vec3 col = mix(uColor, vec3(1.0), core * 0.45);
+          gl_FragColor = vec4(col, (core + smoothstep(0.5, 0.0, d) * 0.28) * uOpacity * 0.82);
         }
       `
     });
