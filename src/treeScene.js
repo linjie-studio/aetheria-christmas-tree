@@ -277,7 +277,8 @@ export class CelestialChristmasTree {
       powerPreference: 'high-performance',
       preserveDrawingBuffer: true
     });
-    this.pixelRatio = Math.min(window.devicePixelRatio || 1, 2);
+    this.isMobile = window.innerWidth < 768;
+    this.pixelRatio = Math.min(window.devicePixelRatio || 1, this.isMobile ? 1.5 : 2);
     this.renderer.setPixelRatio(this.pixelRatio);
     this.renderer.setSize(window.innerWidth, window.innerHeight);
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -437,8 +438,8 @@ export class CelestialChristmasTree {
   }
 
   _buildTreeParticles() {
-    const FOLIAGE_COUNT = 46000;
-    const LIGHT_COUNT = 11000;
+    const FOLIAGE_COUNT = this.isMobile ? 26000 : 46000;
+    const LIGHT_COUNT = this.isMobile ? 7500 : 11000;
 
     const createLayer = (count, isFoliage) => {
       const positions = new Float32Array(count * 3);
@@ -545,7 +546,7 @@ export class CelestialChristmasTree {
   }
 
   _buildSpiralRibbons() {
-    const COUNT = 11000;
+    const COUNT = this.isMobile ? 6500 : 11000;
     const positions = new Float32Array(COUNT * 3);
     const galaxyPositions = new Float32Array(COUNT * 3);
     const meta = new Float32Array(COUNT * 3);
@@ -930,7 +931,7 @@ export class CelestialChristmasTree {
   }
 
   _buildSnowAndEmbers() {
-    const TOTAL = 3800;
+    const TOTAL = this.isMobile ? 2200 : 3800;
     const positions = new Float32Array(TOTAL * 3);
     const meta = new Float32Array(TOTAL * 4);
 
