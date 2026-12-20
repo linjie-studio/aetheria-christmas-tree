@@ -1,10 +1,10 @@
-import * as THREE from 'three';
-import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
-import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
-import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
-import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { THEMES, CAMERA_PRESETS } from './themes.js?v=17';
+import * as THREE from '../vendor/three/three.module.js';
+import { OrbitControls } from '../vendor/three/jsm/controls/OrbitControls.js';
+import { EffectComposer } from '../vendor/three/jsm/postprocessing/EffectComposer.js';
+import { RenderPass } from '../vendor/three/jsm/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from '../vendor/three/jsm/postprocessing/UnrealBloomPass.js';
+import { RoomEnvironment } from '../vendor/three/jsm/environments/RoomEnvironment.js';
+import { THEMES, CAMERA_PRESETS } from './themes.js?v=24';
 import {
   TREE_VERTEX_SHADER,
   TREE_FRAGMENT_SHADER,
@@ -20,7 +20,7 @@ import {
   SNOW_FRAGMENT_SHADER,
   METEOR_RAIN_VERTEX_SHADER,
   METEOR_RAIN_FRAGMENT_SHADER
-} from './shaders.js?v=17';
+} from './shaders.js?v=24';
 
 const TREE_HEIGHT = 13.8;
 const BASE_RADIUS = 5.35;
