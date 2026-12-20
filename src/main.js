@@ -348,7 +348,7 @@ if (btnCopyWishLink) {
       ? [...savedWishes.slice(-4), draft]
       : savedWishes.slice(-5);
     const url = new URL(window.location.origin + window.location.pathname);
-    url.searchParams.set('v', '21');
+    url.searchParams.set('v', '22');
     if (toName && toName !== '闪亮的你') {
       url.searchParams.set('to', toName);
     }
@@ -400,12 +400,13 @@ wishForm.addEventListener('submit', (e) => {
     currentRecipient = toVal;
     if (letterToEl) letterToEl.textContent = `TO: ${currentRecipient}`;
   }
-  const text = wishInput.value.trim() || 'Merry Christmas · 星河长明 ✦';
+  const rawText = wishInput.value.trim() || 'Merry Christmas · 星河长明 ✦';
+  const displayText = toVal ? `TO ${toVal}：${rawText}` : rawText;
   closeWishModal();
   wishInput.value = '';
-  persistWishNow(text);
+  persistWishNow(displayText);
   tree.launchWishComet(() => {
-    showWishBanner(text);
+    showWishBanner(displayText);
   });
 });
 
