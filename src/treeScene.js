@@ -1129,6 +1129,16 @@ export class CelestialChristmasTree {
   }
 
   // Public API
+  _getCameraBasis() {
+    const forward = new THREE.Vector3();
+    this.camera.getWorldDirection(forward);
+    forward.y = 0;
+    if (forward.lengthSq() < 0.0001) forward.set(0, 0, -1);
+    forward.normalize();
+    const right = new THREE.Vector3().crossVectors(forward, new THREE.Vector3(0, 1, 0)).normalize();
+    return { forward, right };
+  }
+
   launchFireworkShow() {
     this.triggerShockwave();
     this.audio.playChimeBurst();
@@ -1140,13 +1150,23 @@ export class CelestialChristmasTree {
       new THREE.Color('#fff5db')
     ];
 
+    const { forward, right } = this._getCameraBasis();
     const isPortrait = window.innerWidth < window.innerHeight;
-    const wideX = isPortrait ? 4.8 : 9.4;
+    const wideX = isPortrait ? 4.4 : 8.6;
+
+    // Place fireworks relative to CURRENT camera right/forward so upper-right & upper-left
+    // ALWAYS burst cleanly on screen regardless of orbit angle!
+    const makeSkyPos = (rightOffset, heightY, depthBack = 2.4) => {
+      return new THREE.Vector3(0, heightY, 0)
+        .addScaledVector(right, rightOffset)
+        .addScaledVector(forward, depthBack);
+    };
+
     const shells = [
-      { delay: 0, pos: new THREE.Vector3(-(wideX + Math.random() * 1.8), 12.2 + Math.random() * 1.8, -2.2) },
-      { delay: 200, pos: new THREE.Vector3(wideX + Math.random() * 1.8, 11.8 + Math.random() * 1.6, -2.2) },
-      { delay: 420, pos: new THREE.Vector3(wideX * 0.78 + Math.random() * 1.4, 14.3 + Math.random() * 1.1, -2.8) },
-      { delay: 640, pos: new THREE.Vector3(-(wideX * 0.68 + Math.random() * 1.2), 14.0 + Math.random() * 1.0, -2.8) }
+      { delay: 0,   pos: makeSkyPos(+(wideX * 0.92), 13.2 + Math.random() * 1.0, 2.2) }, // Screen Upper-Right primary
+      { delay: 180, pos: makeSkyPos(-(wideX * 0.92), 12.6 + Math.random() * 1.2, 2.2) }, // Screen Upper-Left primary
+      { delay: 380, pos: makeSkyPos(+(wideX * 0.62), 14.6 + Math.random() * 0.8, 3.0) }, // Screen Top-Right high crown
+      { delay: 560, pos: makeSkyPos(-(wideX * 0.62), 14.2 + Math.random() * 0.8, 3.0) }  // Screen Top-Left high crown
     ];
 
     shells.forEach((shell, idx) => {
@@ -1155,38 +1175,50 @@ export class CelestialChristmasTree {
       }, shell.delay);
     });
 
-    // Summon split calligraphy particle text: "圣诞" on left, "快乐" on right of the tree
+    // Summon graceful curved-arc "圣诞快乐" calligraphy flanking & arching over the tree
     if (this.textBursts.length === 0) {
-      this.spawnTextParticleEffect('圣诞', '快乐');
+      this.spawnTextParticleEffect('圣诞快乐');
     }
   }
 
-  spawnTextParticleEffect(leftText = '圣诞', rightText = '快乐') {
+  spawnTextParticleEffect(text = '圣诞快乐') {
     const canvas = document.createElement('canvas');
     canvas.width = 1024;
-    canvas.height = 260;
+    canvas.height = 380;
     const ctx = canvas.getContext('2d');
     ctx.clearRect(0, 0, canvas.width, canvas.height);
 
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    // Slender, airy Chinese calligraphy with graceful ~10° italic slant
-    ctx.font = '300 132px "Long Cang", "Noto Serif SC", "Songti SC", serif';
+    ctx.font = '300 124px "Long Cang", "Noto Serif SC", "Songti SC", serif';
     ctx.fillStyle = '#ffffff';
 
+    // Arrange characters along a graceful rainbow dome arch (∩) framing the upper tree
+    const chars = Array.from(text);
     const isPortrait = window.innerWidth < window.innerHeight;
-    const spreadPx = isPortrait ? 310 : 345;
-    ctx.save();
-    ctx.translate(canvas.width / 2, canvas.height / 2 + 6);
-    ctx.transform(1, 0, -0.18, 1, 0, 0);
-    ctx.fillText(leftText, -spreadPx, 0);
-    ctx.fillText(rightText, spreadPx, 0);
-    ctx.restore();
+    const arcRadius = isPortrait ? 430 : 500;
+    const arcCenterX = canvas.width / 2;
+    const arcCenterY = arcRadius + 82;
+    // Slight central gap between 2nd & 3rd chars so the star crown breathes in the center
+    const angles = chars.length === 4
+      ? [-0.66, -0.25, 0.25, 0.66]
+      : chars.map((_, i) => ((i / Math.max(1, chars.length - 1)) - 0.5) * 1.15);
+
+    chars.forEach((ch, idx) => {
+      const a = angles[idx];
+      const cx = arcCenterX + Math.sin(a) * arcRadius;
+      const cy = arcCenterY - Math.cos(a) * arcRadius;
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(a * 0.78); // Follow the tangent of the circular arch
+      ctx.fillText(ch, 0, 0);
+      ctx.restore();
+    });
 
     const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
     const targets = [];
-    const step = 4; // Airy, delicate stardust grain inside slender strokes
-    const scale = isPortrait ? 0.0108 : 0.0165;
+    const step = 4;
+    const scale = isPortrait ? 0.0114 : 0.0172;
 
     for (let y = 0; y < canvas.height; y += step) {
       for (let x = 0; x < canvas.width; x += step) {
@@ -1195,7 +1227,7 @@ export class CelestialChristmasTree {
           targets.push(new THREE.Vector3(
             (x - canvas.width / 2) * scale,
             (canvas.height / 2 - y) * scale,
-            (Math.random() - 0.5) * 0.18
+            (Math.random() - 0.5) * 0.16
           ));
         }
       }
@@ -1715,9 +1747,9 @@ export class CelestialChristmasTree {
       const liveTextCol = this.activeColors.ribbonColor.clone().lerp(this.activeColors.goldPrimary, 0.35);
       tb.points.material.uniforms.uColor.value.lerp(liveTextCol, Math.min(1, dt * 4.0));
 
-      // Position symmetrically flanking the upper-middle Christmas tree ("圣诞" left, "快乐" right)
-      tb.points.position.set(Math.sin(camAngle) * 1.8, 10.4, Math.cos(camAngle) * 1.8);
-      tb.points.lookAt(this.camera.position.x, 10.0, this.camera.position.z);
+      // Position curved arch gracefully framing the upper Christmas tree & star crown
+      tb.points.position.set(Math.sin(camAngle) * 1.8, 11.9, Math.cos(camAngle) * 1.8);
+      tb.points.lookAt(this.camera.position.x, 11.4, this.camera.position.z);
 
       const posAttr = tb.points.geometry.attributes.position;
       const arr = posAttr.array;
@@ -1772,15 +1804,7 @@ export class CelestialChristmasTree {
 
       if (this.introTime > 5.15 && !this.introApexFired) {
         this.introApexFired = true;
-        this.triggerShockwave();
-        const isPortrait = window.innerWidth < window.innerHeight;
-        const wx = isPortrait ? 4.8 : 9.4;
-        this._spawnFireworkBurst(new THREE.Vector3(-wx, 12.6, -2.5), this.activeColors.goldPrimary);
-        this._spawnFireworkBurst(new THREE.Vector3(wx, 12.0, -2.5), this.activeColors.accentGem);
-        setTimeout(() => {
-          this._spawnFireworkBurst(new THREE.Vector3(wx * 0.78, 14.5, -2.8), this.activeColors.goldWarm);
-        }, 280);
-        this.spawnTextParticleEffect('圣诞', '快乐');
+        this.launchFireworkShow();
       }
 
       if (this.introTime > 5.6) {
