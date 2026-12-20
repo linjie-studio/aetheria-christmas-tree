@@ -1197,12 +1197,12 @@ export class CelestialChristmasTree {
     // Arrange characters along a graceful rainbow dome arch (∩) framing the upper tree
     const chars = Array.from(text);
     const isPortrait = window.innerWidth < window.innerHeight;
-    const arcRadius = isPortrait ? 430 : 500;
+    const arcRadius = isPortrait ? 465 : 500;
     const arcCenterX = canvas.width / 2;
-    const arcCenterY = arcRadius + 82;
-    // Slight central gap between 2nd & 3rd chars so the star crown breathes in the center
+    const arcCenterY = arcRadius + 72;
+    // Wider breathing gap on portrait mobile so none of the 4 characters crowd the tree crown
     const angles = chars.length === 4
-      ? [-0.66, -0.25, 0.25, 0.66]
+      ? (isPortrait ? [-0.74, -0.34, 0.34, 0.74] : [-0.68, -0.27, 0.27, 0.68])
       : chars.map((_, i) => ((i / Math.max(1, chars.length - 1)) - 0.5) * 1.15);
 
     chars.forEach((ch, idx) => {
@@ -1749,8 +1749,11 @@ export class CelestialChristmasTree {
       tb.points.material.uniforms.uColor.value.lerp(liveTextCol, Math.min(1, dt * 4.0));
 
       // Position curved arch gracefully framing the upper Christmas tree & star crown
-      tb.points.position.set(Math.sin(camAngle) * 1.8, 11.9, Math.cos(camAngle) * 1.8);
-      tb.points.lookAt(this.camera.position.x, 11.4, this.camera.position.z);
+      // Lift higher on portrait mobile so it has generous breathing room above/around the canopy
+      const isPortrait = window.innerWidth < window.innerHeight;
+      const archY = isPortrait ? 13.5 : 12.1;
+      tb.points.position.set(Math.sin(camAngle) * 1.8, archY, Math.cos(camAngle) * 1.8);
+      tb.points.lookAt(this.camera.position.x, archY - 0.5, this.camera.position.z);
 
       const posAttr = tb.points.geometry.attributes.position;
       const arr = posAttr.array;
