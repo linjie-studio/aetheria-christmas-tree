@@ -151,13 +151,54 @@ btnPulse.addEventListener('click', () => {
   tree.launchFireworkShow();
 });
 
-// Music box toggle
+// Music box toggle (default ON, with WeChat WeixinJSBridgeReady + first-gesture unlock)
 const btnMusic = document.getElementById('btn-music');
-function handleMusicToggle() {
-  const playing = audio.toggle();
-  btnMusic.classList.toggle('active', playing);
+let userMutedMusic = false;
+
+function tryAutoStartMusic() {
+  if (userMutedMusic) return;
+  try {
+    audio.start();
+    btnMusic.classList.add('active');
+    if (audio.ctx && audio.ctx.state === 'suspended') {
+      audio.ctx.resume().catch(() => {});
+    }
+  } catch {
+    // Will unlock on first user interaction
+  }
 }
-btnMusic.addEventListener('click', handleMusicToggle);
+
+function handleMusicToggle() {
+  if (audio.isPlaying && (!audio.ctx || audio.ctx.state === 'running')) {
+    audio.stop();
+    userMutedMusic = true;
+    btnMusic.classList.remove('active');
+  } else {
+    userMutedMusic = false;
+    audio.start();
+    if (audio.ctx && audio.ctx.state === 'suspended') {
+      audio.ctx.resume().catch(() => {});
+    }
+    btnMusic.classList.add('active');
+  }
+}
+btnMusic.addEventListener('click', (e) => {
+  e.stopPropagation();
+  handleMusicToggle();
+});
+
+// Attempt immediate playback on load, on WeChat bridge ready, and on first touch/click
+tryAutoStartMusic();
+document.addEventListener('WeixinJSBridgeReady', tryAutoStartMusic, { once: true });
+
+const unlockOnFirstGesture = (e) => {
+  if (userMutedMusic) return;
+  if (e.target && btnMusic.contains(e.target)) return;
+  tryAutoStartMusic();
+};
+window.addEventListener('pointerdown', unlockOnFirstGesture, { once: true, capture: true });
+window.addEventListener('touchstart', unlockOnFirstGesture, { once: true, capture: true });
+window.addEventListener('keydown', unlockOnFirstGesture, { once: true, capture: true });
 
 // Cinema / HUD hide mode
 const btnCinema = document.getElementById('btn-cinema');
@@ -348,7 +389,7 @@ if (btnCopyWishLink) {
       ? [...savedWishes.slice(-4), draft]
       : savedWishes.slice(-5);
     const url = new URL(window.location.origin + window.location.pathname);
-    url.searchParams.set('v', '25');
+    url.searchParams.set('v', '26');
     if (toName && toName !== '闪亮的你') {
       url.searchParams.set('to', toName);
     }
